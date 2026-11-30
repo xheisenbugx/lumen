@@ -1,7 +1,7 @@
 {
   "SchemaStore.nvim": {
     "branch": "main",
-    "commit": "6ad680dc81c58ae141c4e7533164ca54d65db2a0"
+    "commit": "b3025386000bbaacb3d63565011f33e726084116"
   },
   "blink.cmp": {
     "branch": "main",
@@ -129,7 +129,7 @@
   },
   "nvim-treesitter": {
     "branch": "main",
-    "commit": "52773f0d13a0c11d0c3ef33c14ab6ecc1c17148b"
+    "commit": "ff9ed1238a7ddc18bdce65b5ef94e62b441fb5f1"
   },
   "nvim-treesitter-textobjects": {
     "branch": "main",
@@ -149,7 +149,7 @@
   },
   "org.nvim": {
     "branch": "main",
-    "commit": "4bd32832fb01a5e32480bf5ec7a463d6316afa7c"
+    "commit": "f99d70890498bde9cbe8a2c6d143058de7ecc7d6"
   },
   "persistence.nvim": {
     "branch": "main",
@@ -193,6 +193,6 @@
   },
   "yazi.nvim": {
     "branch": "main",
-    "commit": "7e7066527a8667bf852f3cdcfb4da2c1a5213682"
+    "commit": "a5e94b3d3c43988a8cfd22137aebb11d1ce10bdf"
   }
 }
