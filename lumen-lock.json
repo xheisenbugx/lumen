@@ -29,7 +29,7 @@
   },
   "gitsigns.nvim": {
     "branch": "main",
-    "commit": "3a807e2df9b8cf65997d49d41842d6229b484eed"
+    "commit": "43522561d6c6db677c3fc45c875c9680247eee61"
   },
   "grug-far.nvim": {
     "branch": "main",
@@ -193,6 +193,6 @@
   },
   "yazi.nvim": {
     "branch": "main",
-    "commit": "99ef2d5c3d203e22c580e6d5ad40bc4b19c7bc10"
+    "commit": "6bac6f9547c0b73bb8888c1bd86f1f697fde3098"
   }
 }
