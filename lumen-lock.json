@@ -1,7 +1,7 @@
 {
   "SchemaStore.nvim": {
     "branch": "main",
-    "commit": "29a31ff8c72c34590cac43af55e954cd9c19d830"
+    "commit": "39aed302504aea76c9f42d8e8673a17a0ecfc4e7"
   },
   "blink.cmp": {
     "branch": "main",
@@ -29,7 +29,7 @@
   },
   "gitsigns.nvim": {
     "branch": "main",
-    "commit": "43522561d6c6db677c3fc45c875c9680247eee61"
+    "commit": "c932f605baf74156ecfd2f6de4e498cdb815e310"
   },
   "grug-far.nvim": {
     "branch": "main",
@@ -129,7 +129,7 @@
   },
   "nvim-treesitter": {
     "branch": "main",
-    "commit": "5cd21b87616e532f40c0dea11ec35b42e3301d17"
+    "commit": "a7250f678e38943f12cd72c6d962ad564626c0aa"
   },
   "nvim-treesitter-textobjects": {
     "branch": "main",
@@ -165,11 +165,11 @@
   },
   "sidekick.nvim": {
     "branch": "main",
-    "commit": "3d80a47e6375f6d647c9695d3afea6fa1b3275df"
+    "commit": "eceeccc458b7ffc5fb90da431cfd8d7fa49e56e1"
   },
   "snacks.nvim": {
     "branch": "main",
-    "commit": "882c996cf28183f4d63640de0b4c02ec886d01f2"
+    "commit": "e620d0144be6c3fba16026e94a98d4a56d56f1d1"
   },
   "sqmeow.nvim": {
     "branch": "master",
@@ -181,7 +181,7 @@
   },
   "trouble.nvim": {
     "branch": "main",
-    "commit": "bd67efe408d4816e25e8491cc5ad4088e708a69a"
+    "commit": "2013559c707ee997a205b29fb21cdde058bb9ad7"
   },
   "ts-comments.nvim": {
     "branch": "main",
@@ -193,6 +193,6 @@
   },
   "yazi.nvim": {
     "branch": "main",
-    "commit": "6bac6f9547c0b73bb8888c1bd86f1f697fde3098"
+    "commit": "a669e3fd2207483fcd7ded4431a5b1efa8eb55ba"
   }
 }
