@@ -1,7 +1,7 @@
 {
   "SchemaStore.nvim": {
     "branch": "main",
-    "commit": "39aed302504aea76c9f42d8e8673a17a0ecfc4e7"
+    "commit": "966d58c6cf5007a5ba3f668956a8a14c98aac34a"
   },
   "blink.cmp": {
     "branch": "main",
@@ -13,7 +13,7 @@
   },
   "conform.nvim": {
     "branch": "master",
-    "commit": "3b3a6a296e1bb25ae31d7f41db53be7913a3ed82"
+    "commit": "a4938f667f36de219b97becb363c6d2296150ef2"
   },
   "crates.nvim": {
     "branch": "main",
@@ -145,11 +145,11 @@
   },
   "oil.nvim": {
     "branch": "master",
-    "commit": "b01b38ee78db96404c139f6c8f50a44be55fe66e"
+    "commit": "a4f13bead0adbae0744ed8b9920144c9852e8a0f"
   },
   "org.nvim": {
     "branch": "main",
-    "commit": "7e7b6ce7b7026817fd3c8951e795c3c8175080b8"
+    "commit": "5d19fc2a5371023ce8569050eeef7d8cb5c1b438"
   },
   "persistence.nvim": {
     "branch": "main",
