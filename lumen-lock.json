@@ -1,7 +1,7 @@
 {
   "SchemaStore.nvim": {
     "branch": "main",
-    "commit": "33f83ce6bf28286dcad3283cca304c8104d04420"
+    "commit": "064cb654c6b7557de0a93f0c9a19a73ec6c0c97d"
   },
   "blink.cmp": {
     "branch": "main",
@@ -29,7 +29,7 @@
   },
   "gitsigns.nvim": {
     "branch": "main",
-    "commit": "2f3c87732513b4a849e87936b9d077288167f94b"
+    "commit": "af9d944f1975414b5642cc189fb80af65f04d547"
   },
   "grug-far.nvim": {
     "branch": "main",
@@ -121,7 +121,7 @@
   },
   "nvim-lspconfig": {
     "branch": "master",
-    "commit": "e9e80b9682822afeadcc25d4aa44b574bddcf975"
+    "commit": "4a70d93bc331b7f6625072a3a688b3c2fffe0189"
   },
   "nvim-nio": {
     "branch": "master",
@@ -149,7 +149,7 @@
   },
   "org.nvim": {
     "branch": "main",
-    "commit": "fe91adbe8e06f689d94e7d2a4fac05c1ef691d16"
+    "commit": "8b6630c628c80b68126a2e215c2230736a77e95a"
   },
   "persistence.nvim": {
     "branch": "main",
