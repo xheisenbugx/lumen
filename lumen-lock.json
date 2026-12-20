@@ -9,7 +9,7 @@
   },
   "catppuccin": {
     "branch": "main",
-    "commit": "edefef779ab08ce1a4a404713e3012b0d202bd35"
+    "commit": "df22a7035ee14966a4d3ed0af104d302d3c73a30"
   },
   "conform.nvim": {
     "branch": "master",
@@ -129,7 +129,7 @@
   },
   "nvim-treesitter": {
     "branch": "main",
-    "commit": "f06404ea8171441169e7007c9d2729942e864db3"
+    "commit": "ac130d8d0b6bbcd7e1bb77c350790739557b224b"
   },
   "nvim-treesitter-textobjects": {
     "branch": "main",
@@ -149,7 +149,7 @@
   },
   "org.nvim": {
     "branch": "main",
-    "commit": "5594e5e89fe1fb6e82f490dd8d232ad2e73a1c48"
+    "commit": "6cd80221ec6487dc3656a939ed89abb5e2fe34d0"
   },
   "persistence.nvim": {
     "branch": "main",
@@ -173,7 +173,7 @@
   },
   "sqmeow.nvim": {
     "branch": "master",
-    "commit": "310179a996117add8b415991d50779ccf8c2a786"
+    "commit": "5a6fd26a37d7e63dd8d021923c73e0d8ceb3ca03"
   },
   "todo-comments.nvim": {
     "branch": "main",
