@@ -9,7 +9,7 @@
   },
   "catppuccin": {
     "branch": "main",
-    "commit": "df22a7035ee14966a4d3ed0af104d302d3c73a30"
+    "commit": "0fc09c2756ba025daca0ade5134665cadd78c5c9"
   },
   "conform.nvim": {
     "branch": "master",
@@ -17,7 +17,7 @@
   },
   "crates.nvim": {
     "branch": "main",
-    "commit": "7039bc1d130e424232a7aa64ceddb170a154ff5b"
+    "commit": "c5c50753e2b067b0a78eb96e6b3abccd960f7b8d"
   },
   "flash.nvim": {
     "branch": "main",
@@ -121,7 +121,7 @@
   },
   "nvim-lspconfig": {
     "branch": "master",
-    "commit": "6658acf2ccc5234cc779207df69e0c82abb6b5f4"
+    "commit": "69e09c3172550c5c345ebdde6e57e9967733c0d9"
   },
   "nvim-nio": {
     "branch": "master",
@@ -193,6 +193,6 @@
   },
   "yazi.nvim": {
     "branch": "main",
-    "commit": "86a4b3624796e962552bbb4ff0a25c0c5fd83d7a"
+    "commit": "add9cc7ac3614e2a020f3966784215018975262e"
   }
 }
