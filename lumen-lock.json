@@ -1,7 +1,7 @@
 {
   "SchemaStore.nvim": {
     "branch": "main",
-    "commit": "e9f1142c36e2e609ddbd20fbd657d7bc1eb96735"
+    "commit": "dc1d4442c946edaec7ddc2b17993360d4dd18f9f"
   },
   "blink.cmp": {
     "branch": "main",
@@ -33,7 +33,7 @@
   },
   "grug-far.nvim": {
     "branch": "main",
-    "commit": "a3491e3ddae72013a10dd8bd6bdc8c026222da41"
+    "commit": "2ae674a4e8decb5f5eee099d573fa551e8761f6b"
   },
   "lazy.nvim": {
     "branch": "main",
@@ -41,7 +41,7 @@
   },
   "lazydev.nvim": {
     "branch": "main",
-    "commit": "ff2cbcba459b637ec3fd165a2be59b7bbaeedf0d"
+    "commit": "0583847fc59842925555f133113fe920dbce07c8"
   },
   "mason-lspconfig.nvim": {
     "branch": "main",
@@ -129,7 +129,7 @@
   },
   "nvim-treesitter": {
     "branch": "main",
-    "commit": "bd2f04e914c14758628908b07439165861055615"
+    "commit": "0ea9b65612c28ea189430686c57c37df9b0b9551"
   },
   "nvim-treesitter-textobjects": {
     "branch": "main",
@@ -137,7 +137,7 @@
   },
   "nvim-ts-autotag": {
     "branch": "main",
-    "commit": "dbecc3dacf47cfb6a68c444fc2243034986a61ee"
+    "commit": "1d0a655cbb22cfd01d489bf95e990b40d075b477"
   },
   "octo.nvim": {
     "branch": "master",
@@ -169,7 +169,7 @@
   },
   "snacks.nvim": {
     "branch": "main",
-    "commit": "c3c86b1f7bd0b5da81f04d6a36b137ae50f2f44e"
+    "commit": "9ee66351b56c37250c53d1f050fc767b5e6b9620"
   },
   "sqmeow.nvim": {
     "branch": "master",
@@ -193,6 +193,6 @@
   },
   "yazi.nvim": {
     "branch": "main",
-    "commit": "1fe42de50a69393d4cf08ec363b9bdc9717d6961"
+    "commit": "acce79378095fc4013606cb2264a3a609035d963"
   }
 }
