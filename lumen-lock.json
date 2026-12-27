@@ -1,7 +1,7 @@
 {
   "SchemaStore.nvim": {
     "branch": "main",
-    "commit": "87ec4dd1e6e2a1094dd8db01397772f880d416e4"
+    "commit": "c0d0c784f2be152608edd9ce14d0a5142f0f2891"
   },
   "blink.cmp": {
     "branch": "main",
@@ -65,7 +65,7 @@
   },
   "mini.icons": {
     "branch": "main",
-    "commit": "5d58117d176c133f4cb5585ec8cb3450881c89a0"
+    "commit": "a1cd71362cf7dbb60dd9cdcfbd3cda9665b2b4a4"
   },
   "mini.pairs": {
     "branch": "main",
@@ -121,7 +121,7 @@
   },
   "nvim-lspconfig": {
     "branch": "master",
-    "commit": "7a253809d86cb404ca0d9047882fef8f5254350e"
+    "commit": "f8af3741eff36b4034edcf7f624e461ce3e0d055"
   },
   "nvim-nio": {
     "branch": "master",
@@ -129,7 +129,7 @@
   },
   "nvim-treesitter": {
     "branch": "main",
-    "commit": "e5761b293d91875585ff3d96b60fb9d7d778d30a"
+    "commit": "8ba77e79d8d734ac2184bfee0aaff397d3eb7f49"
   },
   "nvim-treesitter-textobjects": {
     "branch": "main",
@@ -161,7 +161,7 @@
   },
   "render-markdown.nvim": {
     "branch": "main",
-    "commit": "d0eec75532054052517b493f70d9e804fb40a35c"
+    "commit": "980585a14875971b375d7736e1ac35152834fce0"
   },
   "sidekick.nvim": {
     "branch": "main",
@@ -193,6 +193,6 @@
   },
   "yazi.nvim": {
     "branch": "main",
-    "commit": "edd657bbfff63e2fc7f8a69db01af50e9d7d770b"
+    "commit": "e8a9a34c6d7bd3cd0a9b9f4718c703b51b5a6a9f"
   }
 }
