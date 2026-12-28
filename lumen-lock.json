@@ -101,7 +101,7 @@
   },
   "nui.nvim": {
     "branch": "main",
-    "commit": "10fc361835c856ba4233ef5ea135b919bf3dce97"
+    "commit": "a2ef3bb6d871dc920af900fd653b8338f3339920"
   },
   "nvim-dap": {
     "branch": "master",
@@ -121,7 +121,7 @@
   },
   "nvim-lspconfig": {
     "branch": "master",
-    "commit": "f8af3741eff36b4034edcf7f624e461ce3e0d055"
+    "commit": "d74c816c4917a3b752adb68b24f82c3900088705"
   },
   "nvim-nio": {
     "branch": "master",
@@ -193,6 +193,6 @@
   },
   "yazi.nvim": {
     "branch": "main",
-    "commit": "e8a9a34c6d7bd3cd0a9b9f4718c703b51b5a6a9f"
+    "commit": "1a94b0c0e4545ba58e878e1474d7f25f565a9ed9"
   }
 }
