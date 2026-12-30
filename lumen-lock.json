@@ -1,7 +1,7 @@
 {
   "SchemaStore.nvim": {
     "branch": "main",
-    "commit": "a3f6efeeab25a8123f7fb1f09af0caefdfefa8f9"
+    "commit": "9653e27aa10ea31111e265f17702a9ccc8db7a0e"
   },
   "blink.cmp": {
     "branch": "main",
@@ -17,7 +17,7 @@
   },
   "crates.nvim": {
     "branch": "main",
-    "commit": "879dec61cd80953b74d5106da494e2f6c33bf445"
+    "commit": "3bd4d3b3f12b9bc63fe9863f10551d168f7109ff"
   },
   "flash.nvim": {
     "branch": "main",
@@ -129,7 +129,7 @@
   },
   "nvim-treesitter": {
     "branch": "main",
-    "commit": "33948e31a38c921755a24f0b9edfdce29d257482"
+    "commit": "799ee3486d9d11f809252d3674a621964c91d9c1"
   },
   "nvim-treesitter-textobjects": {
     "branch": "main",
@@ -149,7 +149,7 @@
   },
   "org.nvim": {
     "branch": "main",
-    "commit": "da17616c1ef9e7f1a8947af6d61ac7956d0078b6"
+    "commit": "8693f07217ced40b490428b81f7c9456d252cef9"
   },
   "persistence.nvim": {
     "branch": "main",
@@ -193,6 +193,6 @@
   },
   "yazi.nvim": {
     "branch": "main",
-    "commit": "487d4b9d3e7c9c90833a2e598ffcd4e6a1ac43fa"
+    "commit": "feed3246a34b23a02846b4c72f6a59f87dc689c0"
   }
 }
