@@ -59,7 +59,7 @@ return {
         return runnable[ft]
       end
 
-      local timer = assert(vim.uv.new_timer())
+      local pending = {}
       local function run()
         local names = resolve(vim.bo.filetype)
         if #names > 0 then
@@ -70,9 +70,19 @@ return {
       local group = vim.api.nvim_create_augroup("lumen_lint", { clear = true })
       vim.api.nvim_create_autocmd({ "BufWritePost", "BufReadPost", "InsertLeave" }, {
         group = group,
-        callback = function()
-          timer:stop()
-          timer:start(100, 0, vim.schedule_wrap(run))
+        callback = function(ev)
+          local buf = ev.buf
+          local token = {}
+          pending[buf] = token
+          vim.defer_fn(function()
+            if pending[buf] ~= token then
+              return
+            end
+            pending[buf] = nil
+            if vim.api.nvim_buf_is_loaded(buf) then
+              vim.api.nvim_buf_call(buf, run)
+            end
+          end, 100)
         end,
       })
       vim.api.nvim_create_autocmd("User", {

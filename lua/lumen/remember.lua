@@ -16,24 +16,16 @@ end
 
 local function load()
   if not data then
-    data = {}
-    local f = io.open(M.file, "r")
-    if f then
-      local ok, decoded = pcall(vim.json.decode, f:read("*a"))
-      f:close()
-      data = ok and type(decoded) == "table" and decoded or {}
-    end
+    data = require("lumen.state").read(M.file)
   end
   return data
 end
 
-local function write()
-  vim.fn.mkdir(vim.fs.dirname(M.file), "p")
-  local f = io.open(M.file, "w")
-  if f then
-    f:write(vim.json.encode(data))
-    f:close()
-  end
+local function write(key)
+  local entry = data[key]
+  data = require("lumen.state").change(M.file, function(latest)
+    latest[key] = entry
+  end) or data
 end
 
 --- the remembered value for `key`, if it was picked over the same `base` the config gives now
@@ -51,7 +43,7 @@ function M.get(key, base)
   if not vim.deep_equal(entry.base, base) then
     -- the config changed this setting since: forget the old pick
     data[key] = nil
-    write()
+    write(key)
     return nil
   end
   return entry.value
@@ -65,18 +57,21 @@ function M.set(key, value, base)
     return
   end
   local entry = load()[key]
-  if entry and vim.deep_equal(entry.value, value) and vim.deep_equal(entry.base, base) then
+  if type(entry) == "table" and vim.deep_equal(entry.value, value) and vim.deep_equal(entry.base, base) then
     return
   end
   -- back to what the config says: nothing to remember
   data[key] = not vim.deep_equal(value, base) and { value = value, base = base } or nil
-  write()
+  write(key)
 end
 
 --- forget everything (`:Lumen forget`)
 function M.reset()
   data = {}
-  os.remove(M.file)
+  local state = require("lumen.state")
+  state.change(M.file, function()
+    return state.delete
+  end)
 end
 
 -- ── colorscheme ──────────────────────────────────────────────
@@ -98,13 +93,13 @@ function M.watch_colorscheme()
   local pending = false
   local function save()
     -- the picker previews schemes, and `lumen` reloads on a 'background' change: save the end state
-    if pending then
+    if pending or M.preview then
       return
     end
     pending = true
     vim.schedule(function()
       pending = false
-      if vim.g.colors_name and M.scheme_base then
+      if not M.preview and vim.g.colors_name and M.scheme_base then
         M.set("colorscheme", { vim.g.colors_name, vim.o.background }, M.scheme_base)
       end
     end)

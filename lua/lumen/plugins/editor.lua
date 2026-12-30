@@ -137,6 +137,10 @@ return {
     -- only needs to be running before you quit: keep it out of the file-open path
     event = "User LumenFileIdle",
     opts = {},
+    config = function(_, opts)
+      require("persistence").setup(opts)
+      require("lumen.workspace").setup()
+    end,
     -- stylua: ignore
     keys = {
       { "<leader>qs", function() require("persistence").load() end, desc = "Restore session" },

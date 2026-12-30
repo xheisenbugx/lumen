@@ -64,21 +64,47 @@ local function names(bufs)
   return out
 end
 
+-- Labels depend on the whole list. Icons and widths only matter near the active buffer.
+local layout
+local function measure(bufs)
+  local labels = names(bufs)
+  local items, index = {}, {}
+  for i, b in ipairs(bufs) do
+    index[b] = i
+  end
+  return {
+    bufs = bufs,
+    index = index,
+    items = setmetatable(items, {
+      __index = function(self, i)
+        local b = bufs[i]
+        if not b then
+          return
+        end
+        local name = vim.api.nvim_buf_get_name(b)
+        local icon, ihl = Lumen.icon("file", name ~= "" and name or "x.txt")
+        icon = icon or (require("lumen.config").icons and "󰈔" or "")
+        local item = {
+          label = esc(labels[b]),
+          icon = icon,
+          ihl = ihl or "LumenTab",
+          width = 6 + vim.fn.strdisplaywidth(icon) + vim.fn.strdisplaywidth(labels[b]),
+        }
+        self[i] = item
+        return item
+      end,
+    }),
+  }
+end
+
 function M.render()
   local cur = vim.api.nvim_get_current_buf()
-  local bufs = listed()
-  local label = names(bufs)
-
-  local items, cur_idx = {}, 1
-  for i, b in ipairs(bufs) do
+  layout = layout or measure(listed())
+  local bufs, items, cur_idx = layout.bufs, layout.items, layout.index[cur] or 1
+  local function render(i)
+    local b = bufs[i]
     local active = b == cur
-    if active then
-      cur_idx = i
-    end
-    local name = vim.api.nvim_buf_get_name(b)
-    local icon, ihl = "󰈔", "LumenTab"
-    local mi, mh = Lumen.icon("file", name ~= "" and name or "x.txt")
-    icon, ihl = mi or icon, mh or ihl
+    local icon, ihl = items[i].icon, items[i].ihl
     local base = active and "LumenTabActive" or "LumenTab"
     local tail
     if vim.bo[b].modified then
@@ -92,14 +118,12 @@ function M.render()
       "%" .. b .. "@v:lua.LumenTablineClick@",
       "%#" .. (active and "LumenTabActiveBar" or base) .. "#" .. (active and "▎" or " "),
       "%#" .. icon_hl(ihl, active) .. "# " .. icon .. " ",
-      "%#" .. base .. "#" .. esc(label[b]) .. " ",
+      "%#" .. base .. "#" .. items[i].label .. " ",
       "%T",
       tail,
       "%#" .. base .. "# ",
     })
-    -- visible width: bar, space, icon, space, name, space, tail, space
-    local width = 3 + vim.fn.strdisplaywidth(icon) + vim.fn.strdisplaywidth(label[b]) + 1 + 1 + 1
-    items[i] = { text = text, width = width }
+    return text
   end
 
   -- tabpages
@@ -135,16 +159,29 @@ function M.render()
   local out = {}
   for i = first, last do
     if items[i] then
-      out[#out + 1] = items[i].text
+      out[#out + 1] = render(i)
     end
   end
   return table.concat(out) .. "%#TabLineFill#%=" .. tabs
 end
 
+local function close_buffer(buf)
+  if not vim.api.nvim_buf_is_valid(buf) then
+    return
+  end
+  if vim.bo[buf].modified then
+    return Lumen.warn("Save your changes before closing this buffer")
+  end
+  local ok, err = pcall(vim.api.nvim_buf_delete, buf, { force = false })
+  if not ok then
+    Lumen.warn(tostring(err))
+  end
+end
+
 ---@diagnostic disable-next-line: unused-local
 function _G.LumenTablineClick(buf, clicks, button, mods)
   if button == "m" then
-    Snacks.bufdelete(buf)
+    close_buffer(buf)
   elseif button == "l" then
     vim.api.nvim_set_current_buf(buf)
   end
@@ -153,7 +190,7 @@ end
 ---@diagnostic disable-next-line: unused-local
 function _G.LumenTablineClose(buf, clicks, button, mods)
   if button == "l" then
-    Snacks.bufdelete(buf)
+    close_buffer(buf)
   end
 end
 
@@ -165,7 +202,7 @@ local function update()
     end
   end
   -- tabpages are listed on the right: keep them visible even without file buffers
-  local want = (n >= 1 or vim.fn.tabpagenr("$") > 1) and 2 or 0
+  local want = (n >= (require("lumen.config").tabline == "auto" and 2 or 1) or vim.fn.tabpagenr("$") > 1) and 2 or 0
   if vim.o.showtabline ~= want then
     vim.o.showtabline = want
   end
@@ -174,15 +211,34 @@ end
 function M.setup()
   vim.o.tabline = "%!v:lua.require'lumen.ui.tabline'.render()"
   local group = vim.api.nvim_create_augroup("lumen_tabline", { clear = true })
-  vim.api.nvim_create_autocmd({ "BufAdd", "BufDelete", "BufEnter", "BufWipeout", "TabNew", "TabClosed" }, {
-    group = group,
-    callback = function()
-      vim.schedule(update)
-    end,
-  })
+  local scheduled = false
+  local function invalidate()
+    layout = nil
+    if scheduled then
+      return
+    end
+    scheduled = true
+    vim.schedule(function()
+      scheduled = false
+      layout = nil
+      update()
+    end)
+  end
+  vim.api.nvim_create_autocmd(
+    "OptionSet",
+    { group = group, pattern = { "buflisted", "ambiwidth" }, callback = invalidate }
+  )
+  vim.api.nvim_create_autocmd(
+    { "BufAdd", "BufDelete", "BufFilePost", "BufWipeout", "TabNew", "TabClosed", "VimEnter" },
+    {
+      group = group,
+      callback = invalidate,
+    }
+  )
   vim.api.nvim_create_autocmd("ColorScheme", {
     group = group,
     callback = function()
+      layout = nil
       icon_cache = {}
     end,
   })

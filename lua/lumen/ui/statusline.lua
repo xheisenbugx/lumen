@@ -5,6 +5,7 @@
 local icons = require("lumen.icons")
 
 local M = {}
+local config = require("lumen.config")
 
 local spinner = { "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" }
 
@@ -187,7 +188,7 @@ local function extras()
   local tasks = package.loaded["lumen.tasks"]
   if tasks and next(tasks.running) then
     local frame = spinner[math.floor(vim.uv.hrtime() / 1e8) % #spinner + 1]
-    out[#out + 1] = hl("LumenStlTask", frame .. " " .. esc(tasks.status()))
+    out[#out + 1] = "%4@v:lua.LumenStatusClick@" .. hl("LumenStlTask", frame .. " " .. esc(tasks.status())) .. "%T"
   elseif tasks and tasks.watching then
     out[#out + 1] = hl("LumenStlTask", "\u{f0208} " .. esc(tasks.watching.name))
   end
@@ -278,23 +279,56 @@ end
 function M.render()
   local win = vim.g.statusline_winid or vim.api.nvim_get_current_win()
   local buf = vim.api.nvim_win_get_buf(win)
-  local wide = vim.o.columns >= 100
+  local wide = vim.o.columns >= 100 and config.density ~= "compact"
   if not wide then
     -- the progress segment isn't drawn: don't keep its redraw timer ticking
     progress_shown = false
   end
 
   -- `%<`: when the line is too long, cut the branch / path, not the mode on the far left
-  local left = mode() .. hl("LumenStl", "  %<") .. join({ git(buf), file(buf) }, hl("LumenStl", "  "))
+  local function click(id, text)
+    if text == "" then
+      return ""
+    end
+    return "%" .. id .. "@v:lua.LumenStatusClick@" .. text .. "%T"
+  end
+  local gap = config.density == "spacious" and "    " or (config.density == "compact" and " " or "  ")
+  local show_file = config.density ~= "compact" or vim.wo[win].winbar == ""
+  local left = mode()
+    .. hl("LumenStl", gap .. "%<")
+    .. join({ click(1, git(buf)), show_file and file(buf) or "" }, hl("LumenStl", gap))
   local right = join({
     extras(),
-    diagnostics(buf),
-    wide and lsp(buf) or "",
+    click(2, diagnostics(buf)),
+    wide and click(3, lsp(buf)) or "",
     wide and filetype(buf) or "",
     position(),
-  }, hl("LumenStl", "   "))
+  }, hl("LumenStl", gap))
 
-  return hl("LumenStl", " ") .. left .. hl("LumenStl", "%=") .. right .. hl("LumenStl", " ")
+  local text = hl("LumenStl", " ") .. left .. hl("LumenStl", "%=") .. right .. hl("LumenStl", " ")
+  if not config.icons then
+    text = vim.fn.substitute(text, [=[[\ue000-\uf8ff\U000f0000-\U000ffffd]]=], "", "g")
+  end
+  return text
+end
+
+function _G.LumenStatusClick(id, _, button)
+  if button ~= "l" then
+    return
+  end
+  if id == 1 then
+    if _G.Snacks then
+      Snacks.picker.git_branches({ cwd = Lumen.root.git() })
+    else
+      Lumen.notify((git(0):gsub("%%#[^#]+#", "")))
+    end
+  elseif id == 2 then
+    vim.diagnostic.setqflist()
+  elseif id == 3 then
+    require("lumen.why").show({ topic = "lsp" })
+  elseif id == 4 then
+    require("lumen.tasks").control()
+  end
 end
 
 function M.setup()

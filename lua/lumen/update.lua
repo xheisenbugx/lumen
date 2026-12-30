@@ -28,10 +28,7 @@ local function read(path)
 end
 
 local function write(path, s)
-  vim.fn.mkdir(vim.fn.fnamemodify(path, ":h"), "p")
-  local f = assert(io.open(path, "w"))
-  f:write(s)
-  f:close()
+  require("lumen.state").write(vim.uv.fs_realpath(path) or path, s)
 end
 
 --- lazy.nvim caches lazy-lock.json in memory, and its load() is a no-op once it has run, so
@@ -65,6 +62,12 @@ function M.snapshot()
     return newest.path
   end
   local path = ("%s/lock-%s.json"):format(snap_dir, os.date("%Y%m%d-%H%M%S"))
+  local suffix = 0
+  local base = path:sub(1, -6)
+  while vim.uv.fs_stat(path) do
+    suffix = suffix + 1
+    path = ("%s~%06d.json"):format(base, suffix)
+  end
   write(path, s)
   local all = M.snapshots()
   for i = KEEP + 1, #all do
@@ -77,7 +80,7 @@ end
 function M.snapshots()
   local out = {}
   for _, path in ipairs(vim.fn.glob(snap_dir .. "/lock-*.json", false, true)) do
-    local y, mo, d, h, mi, se = path:match("lock%-(%d%d%d%d)(%d%d)(%d%d)%-(%d%d)(%d%d)(%d%d)%.json$")
+    local y, mo, d, h, mi, se = path:match("lock%-(%d%d%d%d)(%d%d)(%d%d)%-(%d%d)(%d%d)(%d%d)[~%d]*%.json$")
     if y then
       out[#out + 1] = { path = path, date = ("%s-%s-%s %s:%s:%s"):format(y, mo, d, h, mi, se) }
     end
@@ -265,6 +268,9 @@ local function finish(before, snap)
   end)
 end
 
+-- The bundled release ranges are resolved when building lumen-lock.json.
+local ranges = { ["blink.cmp"] = "1.*", ["sqmeow.nvim"] = "*" }
+
 --- Apply the vetted versions to the user's lockfile.
 --- Plugins in both move to the vetted commit; plugins only the user has ("extras", e.g. their own
 --- plugins) are returned so they can update to latest; vetted plugins the user doesn't use are skipped.
@@ -283,7 +289,7 @@ function M.merge_lock(current, vetted, plugins)
   for name, info in pairs(current) do
     local plugin = plugins[name]
     local own_version = plugin
-      and (plugin.pin or plugin.commit or plugin.tag or (plugin.version ~= nil and plugin.version ~= false))
+      and (plugin.pin or plugin.commit or plugin.tag or (plugin.version and plugin.version ~= ranges[name]))
     if name == "lumen" or not plugin then
       -- keep its entry as it is
     elseif vetted[name] and vetted[name].commit and not own_version then
@@ -304,6 +310,57 @@ function M.vetted()
   local path = plugin and plugin.dir and (plugin.dir .. "/lumen-lock.json")
   local data = path and decode(read(path))
   return data and next(data) and data or nil
+end
+
+function M.seed()
+  local vetted = M.vetted()
+  if not vetted then
+    return Lumen.warn("Missing lumen-lock.json. New plugins have no vetted versions.")
+  end
+  local lock = require("lazy.manage.lock")
+  lock.load()
+  local missing = {}
+  for name, plugin in pairs(require("lazy.core.config").plugins) do
+    if not plugin._.installed and not lock.lock[name] and vetted[name] then
+      missing[name] = {}
+    end
+  end
+  local merged, pinned = M.merge_lock(missing, vetted)
+  for _, name in ipairs(pinned) do
+    lock.lock[name] = merged[name]
+  end
+end
+
+function M.preview()
+  local stable = require("lumen.config").update_channel == "stable"
+  local current = decode(read(lockfile()))
+  local vetted = stable and M.vetted() or {}
+  if stable and not next(vetted) then
+    return Lumen.warn("Missing vetted lockfile")
+  end
+  local target, pinned, extras = M.merge_lock(current, vetted)
+  local lines = {
+    "Update preview · " .. (stable and "stable" or "latest"),
+    "Offline estimate. Updating Lumen may change the targets. Press q to close.",
+    "",
+  }
+  local start = #lines
+  for _, name in ipairs(pinned) do
+    local old, new = current[name].commit, target[name].commit
+    if old ~= new then
+      lines[#lines + 1] = ("%s   %s → %s"):format(name, old:sub(1, 9), new:sub(1, 9))
+    end
+  end
+  lines[#lines + 1] = ("%d of %d vetted plugins would change"):format(#lines - start, #pinned)
+  if #extras > 0 then
+    lines[#lines + 1] = "Resolved by lazy.nvim at update time"
+    vim.list_extend(lines, extras)
+  end
+  vim.cmd("botright new")
+  vim.bo.buftype, vim.bo.bufhidden, vim.bo.swapfile = "nofile", "wipe", false
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, lines)
+  vim.bo.modifiable = false
+  vim.keymap.set("n", "q", "<cmd>close<cr>", { buffer = true })
 end
 
 local function latest(before, snap)
@@ -334,8 +391,7 @@ local function stable(before, snap)
   local function apply()
     local vetted = M.vetted()
     if not vetted then
-      Lumen.warn('No vetted plugin versions yet — updating to latest (update_channel = "latest" behaviour)')
-      return latest(before, snap)
+      return Lumen.error("Stable update stopped. Missing vetted lockfile. Check :Lumen rollback.")
     end
     local merged, pinned, extras = M.merge_lock(decode(read(lockfile())), vetted)
     write_lock(vim.json.encode(merged))

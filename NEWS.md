@@ -3,6 +3,26 @@
 What changed for you, newest first. `:Lumen update` shows the sections newer than the version you
 were running, and `:Lumen news` shows them all.
 
+## 0.6.0
+
+- **Start with `:Lumen welcome`.** Try a lesson in a scratch buffer, search actions with
+  `<leader>p`, or preview colors in `:Lumen settings`. Compact spacing, stronger contrast,
+  plain text icons, reduced motion and single-file tab hiding are optional.
+- **Ask a specific question.** Try `:Lumen why format`, `:Lumen why diagnostics`,
+  `:Lumen why gd` or `:Lumen why slow`. A buffer-level formatting repair stays in that file.
+- **Preview project setup.** Review detected tools, dependencies and pack suggestions with
+  `:Lumen setup` before enabling packs for this workspace or everywhere. Nested package
+  scripts inherit the workspace package manager.
+- **Resume a workspace.** Save sessions, pin files and open Git worktrees in isolated editor
+  tabs. Cancel a background task, see recent runs and collect problems in quickfix.
+- **Recover and move settings.** Preview updates offline, export or import a data-only
+  profile and edit your config with `:Lumen safe`. The new starter also supports
+  `LUMEN_SAFE=1`. Stable installs fill missing plugin pins from the vetted lock.
+- Saves during a watched task now queue one rerun. Deferred lint targets the right file.
+  Pack status shows pending restarts and Compose files can switch from YAML immediately.
+  Tab close works without Snacks. JSON writes merge changes under a lock, buffer labels
+  are cached and scrollbar searches yield between chunks.
+
 ## 0.5.2
 
 - **Remembered toggles hold in org files (and other plugin filetypes).** org.nvim's indent mode turns

@@ -1,3 +1,5 @@
+-- :Lumen settings saves overrides separately. Press r and Enter to inherit a value here.
+-- :Lumen setup previews project packs. :Lumen why <setting> shows its source.
 -- Lumen settings. Every key is optional — delete what you don't change.
 -- All options and defaults: lua/lumen/config.lua in the Lumen repo, or :help lumen-config.
 -- Per-project overrides go in a `.lumen.lua` at the project root (:Lumen project, :help lumen-project).
@@ -20,6 +22,12 @@ return {
   format_on_save = true,
   -- :Lumen update → "stable": plugin versions CI tested together with Lumen · "latest": newest
   update_channel = "stable",
+  tabline = true, -- "auto" hides it for one file
+  density = "balanced", -- compact | balanced | spacious
+  icons = true, -- false for terminals without Nerd Fonts
+  high_contrast = false, -- stronger comments, gutter and borders
+  reduced_motion = false, -- turn off animated scrolling and transitions
+  suggest_project = true, -- suggest :Lumen setup once for a detected project
   winbar = true, -- breadcrumbs per window
   scrollbar = true, -- right-edge bar with diagnostic / git / search marks
   diagnostics = "text", -- "text" | "lines" | "signs"  (cycle live with <leader>uv)

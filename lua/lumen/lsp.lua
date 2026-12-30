@@ -65,7 +65,9 @@ local function on_attach(client, buf)
   -- foldingRange response re-evaluates the folds of the whole buffer (~60-100ms at 40k lines,
   -- after every edit); treesitter folds there (the default foldexpr) update incrementally
   if
-    client:supports_method("textDocument/foldingRange", buf)
+    -- 0.11 asserts on a late reply after BufUnload. Keep incremental TS folds there.
+    vim.fn.has("nvim-0.12") == 1
+    and client:supports_method("textDocument/foldingRange", buf)
     and vim.api.nvim_buf_line_count(buf) <= M.lsp_fold_max_lines
   then
     local win = vim.fn.bufwinid(buf)

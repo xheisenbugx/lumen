@@ -27,4 +27,8 @@ if [ -n "${BENCH_MAX_FILE_MS:-}" ] && over "$file" "$BENCH_MAX_FILE_MS"; then
   echo "✗ opening a file: $file ms is over the $BENCH_MAX_FILE_MS ms budget" >&2
   status=1
 fi
+if [ "${BENCH_READY:-0}" = 1 ]; then
+  echo "Readiness (one run, from --cmd until each component attaches)"
+  nvim --headless --cmd 'luafile scripts/ready.lua' lua/lumen/lsp.lua
+fi
 exit "$status"

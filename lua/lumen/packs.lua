@@ -17,6 +17,8 @@
 -- so packs compose, and users can still override anything in their lua/plugins/.
 
 local M = {}
+local active = {}
+local session_dir = vim.uv.cwd()
 
 local state_file = vim.fn.stdpath("state") .. "/lumen/packs.json"
 
@@ -69,26 +71,30 @@ M.autotag_ft = {
   "xml",
 }
 
----@return {enabled:string[], disabled:string[], dismissed:string[]}
-function M.state()
-  local f = io.open(state_file, "r")
-  local data = {}
-  if f then
-    local ok, decoded = pcall(vim.json.decode, f:read("*a"))
-    f:close()
-    data = ok and type(decoded) == "table" and decoded or {}
+local function clean(state)
+  for _, k in ipairs({ "enabled", "disabled", "dismissed" }) do
+    state[k] = require("lumen.state").strings(state[k])
   end
-  data.enabled = data.enabled or {}
-  data.disabled = data.disabled or {}
-  data.dismissed = data.dismissed or {}
-  return data
+  if type(state.projects) ~= "table" then
+    state.projects = {}
+  end
+  return state
+end
+
+function M.state()
+  return clean(require("lumen.state").read(state_file))
 end
 
 function M.save(state)
-  vim.fn.mkdir(vim.fn.fnamemodify(state_file, ":h"), "p")
-  local f = assert(io.open(state_file, "w"))
-  f:write(vim.json.encode(state))
-  f:close()
+  return require("lumen.state").change(state_file, function()
+    return clean(state)
+  end)
+end
+
+local function change(edit)
+  return require("lumen.state").change(state_file, function(state)
+    edit(clean(state))
+  end)
 end
 
 local available ---@type string[]?
@@ -125,6 +131,13 @@ local function chosen()
   end
   for _, name in ipairs(state.disabled) do
     set[name] = nil
+  end
+  for dir, list in pairs(state.projects) do
+    if type(dir) == "string" and (session_dir == dir or vim.startswith(session_dir, dir .. "/")) then
+      for _, name in ipairs(require("lumen.state").strings(list)) do
+        set[name] = true
+      end
+    end
   end
   for _, name in ipairs(require("lumen.project").packs()) do
     set[name] = true
@@ -200,7 +213,8 @@ end
 ---@return LazySpec[]
 function M.specs()
   local specs = {}
-  for _, name in ipairs(M.ordered(M.enabled())) do
+  active = M.enabled()
+  for _, name in ipairs(M.ordered(active)) do
     local p = M.get(name)
     if p then
       if p.setup then
@@ -281,13 +295,18 @@ function M.apply(names)
     set[name] = true
   end
   local restart = {}
+  local detect = {}
   local servers, parsers, tools, formatters, formatter_opts, linters = {}, {}, {}, {}, {}, {}
   for _, name in ipairs(M.ordered(set)) do
     local p = M.get(name)
     if p and p.plugins and #p.plugins > 0 then
       restart[#restart + 1] = name
     elseif p then
+      active[name] = true
       if p.setup then
+        for _, ft in ipairs(p.ft or {}) do
+          detect[ft] = true
+        end
         local ok, err = pcall(p.setup)
         if not ok then
           Lumen.error(("pack `%s` setup failed:\n%s"):format(name, err))
@@ -341,16 +360,28 @@ function M.apply(names)
       lint.linters_by_ft[ft] = lint.linters_by_ft[ft] or list
     end
   end
-  -- a pack's setup() may add filetype rules: detect again where detection found nothing
+  -- Only upgrade a generic filetype when the newly added rule is more specific.
   for _, b in ipairs(vim.api.nvim_list_bufs()) do
-    if vim.api.nvim_buf_is_loaded(b) and vim.bo[b].buftype == "" and vim.bo[b].filetype == "" then
-      vim.api.nvim_buf_call(b, function()
-        vim.cmd("filetype detect")
-      end)
+    if vim.api.nvim_buf_is_loaded(b) and vim.bo[b].buftype == "" then
+      local ft = vim.bo[b].filetype
+      if ft == "" then
+        vim.api.nvim_buf_call(b, function()
+          vim.cmd("filetype detect")
+        end)
+      elseif ft == "yaml" and next(detect) then
+        local match = vim.filetype.match({ buf = b })
+        if match and detect[match] and match ~= ft then
+          vim.bo[b].filetype = match
+        end
+      end
     end
   end
   vim.api.nvim_exec_autocmds("User", { pattern = "LumenPacksChanged", modeline = false })
   return restart
+end
+
+function M.pending(name, enabled)
+  return (active[name] == true) ~= (enabled == true)
 end
 
 --- Enable or disable a pack, applying it right away when that's possible
@@ -416,12 +447,23 @@ end
 
 ---@param name string
 ---@param on boolean
-function M.set(name, on)
-  local state = M.state()
+local function set(state, name, on)
   local function remove(list)
     return vim.tbl_filter(function(n)
       return n ~= name
     end, list)
+  end
+  if not on then
+    for dir, list in pairs(state.projects) do
+      if
+        type(dir) == "string"
+        and (session_dir == dir or vim.startswith(session_dir, dir .. "/"))
+        and vim.tbl_contains(require("lumen.state").strings(list), name)
+      then
+        state.projects[dir] = remove(require("lumen.state").strings(list))
+        return
+      end
+    end
   end
   state.enabled = remove(state.enabled)
   state.disabled = remove(state.disabled)
@@ -431,7 +473,41 @@ function M.set(name, on)
   elseif not on and in_config then
     table.insert(state.disabled, name)
   end
-  M.save(state)
+end
+
+function M.set(name, on)
+  return change(function(state)
+    set(state, name, on)
+  end)
+end
+
+function M.enable_many(names, dir, defer)
+  local before = M.enabled()
+  if dir and session_dir ~= dir and not vim.startswith(session_dir, dir .. "/") then
+    return Lumen.warn("Restart inside " .. dir .. " to configure this project")
+  end
+  if
+    change(function(state)
+      if dir then
+        local list = require("lumen.state").strings(state.projects[dir])
+        for _, name in ipairs(names) do
+          if not vim.tbl_contains(list, name) then
+            list[#list + 1] = name
+          end
+        end
+        state.projects[dir] = list
+      else
+        for _, name in ipairs(names) do
+          set(state, name, true)
+        end
+      end
+    end)
+  then
+    if not defer then
+      M.changed(before, M.enabled())
+    end
+    return true
+  end
 end
 
 function M.prompt_restart(msg)
@@ -501,11 +577,11 @@ end
 
 ---@param name string
 function M.dismiss(name)
-  local state = M.state()
-  if not vim.tbl_contains(state.dismissed, name) then
-    table.insert(state.dismissed, name)
-    M.save(state)
-  end
+  change(function(state)
+    if not vim.tbl_contains(state.dismissed, name) then
+      table.insert(state.dismissed, name)
+    end
+  end)
 end
 
 --- interactive pack manager
@@ -548,9 +624,10 @@ function M.pick()
     layout = { preset = "select" },
     format = function(item)
       return {
-        { item.on and "  " or "  ", item.on and "DiagnosticOk" or "Comment" },
+        { item.on and "● " or "○ ", item.on and "DiagnosticOk" or "Comment" },
         { ("%-12s"):format(item.name), item.on and "Title" or "Normal" },
         { item.desc, "Comment" },
+        { M.pending(item.name, item.on) and " · pending" or "", "DiagnosticWarn" },
         { item.via and ("  needed by " .. item.via) or "", "DiagnosticInfo" },
         { item.servers ~= "" and ("  󰒋 " .. item.servers) or "", "SnacksPickerDir" },
       }

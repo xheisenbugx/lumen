@@ -234,11 +234,17 @@ function M.render()
     if icon then
       str[#str + 1] = "%#" .. icon_hl .. "#" .. icon .. " "
     end
-    head =
-      { cwd = cwd, icon = icon ~= nil, str = table.concat(str), file = esc(file), width = vim.fn.strdisplaywidth(rel) }
+    head = {
+      cwd = cwd,
+      icon = icon ~= nil or not require("lumen.config").icons,
+      str = table.concat(str),
+      file = esc(file),
+      width = vim.fn.strdisplaywidth(rel),
+    }
     heads[name] = head
   end
-  local out = { head.str }
+  local narrow = vim.api.nvim_win_get_width(win) < 60 or require("lumen.config").density == "compact"
+  local out = { narrow and " " or head.str }
   -- while %{%…%} is evaluated, the window being drawn *is* the current one: the real current
   -- window is g:actual_curwin
   local active = win == (tonumber(vim.g.actual_curwin) or vim.api.nvim_get_current_win())
@@ -262,7 +268,7 @@ function M.render()
       end
     end
     local crumbs = path_at(entry.symbols, cursor[1] - 1, col)
-    local budget = vim.api.nvim_win_get_width(win) - head.width - 10
+    local budget = vim.api.nvim_win_get_width(win) - (narrow and vim.fn.strdisplaywidth(head.file) or head.width) - 10
     -- drop outermost crumbs until it fits
     local first = 1
     local function width(from)

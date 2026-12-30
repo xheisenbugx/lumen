@@ -4,6 +4,17 @@
 --   lua/plugins/*.lua      extra plugins & overrides (lazy.nvim specs)
 --   lua/config/options.lua · keymaps.lua · autocmds.lua   optional, same as LazyVim
 
+-- Emergency editing even if the plugin manager or the user's config cannot load.
+if vim.env.LUMEN_SAFE == "1" then
+  vim.o.loadplugins = false
+  vim.opt.rtp = { vim.env.VIMRUNTIME }
+  vim.api.nvim_create_user_command("LumenConfig", function()
+    vim.cmd.edit(vim.fn.fnameescape(vim.fn.stdpath("config") .. "/lua/config/lumen.lua"))
+  end, {})
+  vim.notify("Lumen safe mode · :LumenConfig to edit your settings")
+  return
+end
+
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
 if not vim.uv.fs_stat(lazypath) then
   vim.fn.system({

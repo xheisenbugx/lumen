@@ -9,7 +9,7 @@
 --               autocmds, commands and Lumen's UI.
 local M = {}
 
-M.version = "0.5.2"
+M.version = "0.6.0"
 
 local did_init = false
 
@@ -24,6 +24,15 @@ function M.init()
   ---@type lumen.Util
   _G.Lumen = require("lumen.util")
 
+  -- lazy installs missing plugins before setup(). Only read the vetted lock on demand.
+  vim.api.nvim_create_autocmd("User", {
+    pattern = "LazyInstallPre",
+    callback = function()
+      if require("lumen.config").update_channel == "stable" and vim.env.LUMEN_RESOLVE ~= "1" then
+        require("lumen.update").seed()
+      end
+    end,
+  })
   require("lumen.options")
   -- user options early, so leader & friends are set before plugins define keymaps
   Lumen.try_require("config.options")
@@ -59,10 +68,10 @@ function M.setup(opts)
   if opts.format_on_save ~= nil then
     vim.g.lumen_autoformat = config.format_on_save
   end
-  if opts.smooth_scroll ~= nil and _G.Snacks then
+  if (opts.smooth_scroll ~= nil or opts.reduced_motion ~= nil) and _G.Snacks then
     -- snacks enables scrolling on UIEnter, which comes after this
-    Snacks.config.scroll.enabled = config.smooth_scroll
-    if not config.smooth_scroll and Snacks.scroll.enabled then
+    Snacks.config.scroll.enabled = config.smooth_scroll and not config.reduced_motion
+    if not Snacks.config.scroll.enabled and Snacks.scroll.enabled then
       Snacks.scroll.disable()
     end
   end
@@ -181,7 +190,7 @@ function M.welcome()
       "Welcome to Lumen! Parsers and language servers install in the background.",
       ("• press %s and wait to see every keymap · :Lumen (%sL) opens the menu"):format(leader, leader),
       ("• settings: lua/config/lumen.lua (%sfc) · languages: :Lumen packs"):format(leader),
-      "• missing tools? run :checkhealth lumen",
+      "• explore :Lumen welcome for settings, project setup and hands-on lessons",
     }, "\n"),
     nil,
     { timeout = 15000 }

@@ -26,16 +26,17 @@ case "$mode" in
   resolve)
     all_packs
     rm -f "$cfg_lock"
-    nvim --headless "+Lazy! sync" +qa
+    LUMEN_RESOLVE=1 nvim --headless "+Lazy! sync" +qa
     cp "$cfg_lock" "$lock"
     echo "resolved $(grep -c '"commit"' "$lock") plugins → $lock"
     ;;
   verify)
     all_packs
     cp "$lock" "$cfg_lock"
-    nvim --headless "+Lazy! restore" +qa
+    LUMEN_SELFTEST=1 nvim --headless "+Lazy! restore" +qa
+    LUMEN_CANDIDATE="$lock" LUMEN_SELFTEST=1 LUMEN_ALL_PACKS=1 nvim --headless -c "luafile scripts/check-lock.lua"
     # every plugin must load and configure without errors (same check :Lumen update runs)
-    nvim --headless -c "lua require('lumen.update').selftest()"
+    LUMEN_SELFTEST=1 nvim --headless -c "lua require('lumen.update').selftest()"
     echo "✓ all plugins load at the vetted versions"
     # parser downloads cut short when that check exited leave temp dirs behind
     rm -rf "$XDG_CACHE_HOME"/lumen/tree-sitter-*

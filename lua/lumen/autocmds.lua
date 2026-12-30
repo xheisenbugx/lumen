@@ -174,3 +174,15 @@ if require("lumen.config").suggest_packs then
     end,
   })
 end
+
+if require("lumen.config").suggest_project and #vim.api.nvim_list_uis() > 0 then
+  autocmd({ "BufReadPost", "BufNewFile" }, {
+    group = augroup("project_hint"),
+    once = true,
+    callback = function(ev)
+      vim.defer_fn(function()
+        require("lumen.detect").hint(ev.buf)
+      end, 450)
+    end,
+  })
+end

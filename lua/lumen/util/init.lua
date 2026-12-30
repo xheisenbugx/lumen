@@ -3,6 +3,10 @@ local M = {}
 
 M.root = require("lumen.util.root")
 
+function M.project(buf)
+  return require("lumen.detect").project(buf)
+end
+
 --- whether `require(mod)` could find something. A failed require walks package.path,
 --- package.cpath and then every runtimepath dir (~0.2ms per miss, and Lumen probes up to
 --- seven optional user modules at startup); vim.loader.find() answers from its rtp index.
@@ -106,6 +110,9 @@ end
 ---@param name string
 ---@return string? icon, string? hl
 function M.icon(category, name)
+  if not require("lumen.config").icons then
+    return
+  end
   -- early redraws during startup use fallbacks; icons load once the UI is up
   if not _G.MiniIcons and vim.v.vim_did_enter == 0 then
     return

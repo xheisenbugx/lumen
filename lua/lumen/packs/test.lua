@@ -1,5 +1,13 @@
 -- Test adapters are picked from your other enabled packs.
 local enabled = require("lumen.packs").enabled()
+local function run(strategy)
+  vim.g.lumen_last_test = vim.api.nvim_buf_get_name(0)
+  if strategy == "dap" and not Lumen.has("nvim-dap") then
+    return Lumen.warn("Enable the dap pack to debug tests")
+  end
+  require("neotest").run.run({ strategy = strategy })
+end
+
 local by_pack = {
   python = { { "nvim-neotest/neotest-python" }, "neotest-python" },
   typescript = {
@@ -26,7 +34,7 @@ return {
     {
       "nvim-neotest/neotest",
       dependencies = deps,
-      opts = { status = { virtual_text = true }, output = { open_on_run = true } },
+      opts = { status = { virtual_text = true }, diagnostic = { enabled = true }, output = { open_on_run = true } },
       config = function(_, opts)
         opts.adapters = {}
         for _, name in ipairs(adapters) do
@@ -39,11 +47,15 @@ return {
       end,
       -- stylua: ignore
       keys = {
-        { "<leader>tt", function() require("neotest").run.run(vim.fn.expand("%")) end, desc = "Run file" },
+        { "<leader>tt", function() vim.g.lumen_last_test=vim.api.nvim_buf_get_name(0); require("neotest").run.run(vim.g.lumen_last_test) end, desc = "Run file" },
         { "<leader>tT", function() require("neotest").run.run(vim.uv.cwd()) end, desc = "Run all files" },
-        { "<leader>tr", function() require("neotest").run.run() end, desc = "Run nearest" },
+        { "<leader>tr", function() run() end, desc = "Run nearest" },
+        { "<leader>tL", function()
+          if vim.g.lumen_last_test then require("neotest").run.run(vim.g.lumen_last_test)
+          else Lumen.warn("No previous test file") end
+        end, desc = "Run previous test file" },
         { "<leader>tl", function() require("neotest").run.run_last() end, desc = "Run last" },
-        { "<leader>td", function() require("neotest").run.run({ strategy = "dap" }) end, desc = "Debug nearest" },
+        { "<leader>td", function() run("dap") end, desc = "Debug nearest" },
         { "<leader>ts", function() require("neotest").summary.toggle() end, desc = "Summary" },
         { "<leader>to", function() require("neotest").output.open({ enter = true, auto_close = true }) end, desc = "Output" },
         { "<leader>tO", function() require("neotest").output_panel.toggle() end, desc = "Output panel" },

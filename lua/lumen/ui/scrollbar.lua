@@ -32,6 +32,41 @@ local MARKS = {
   hint = { 10, "─", "LumenScrollHint" },
 }
 
+-- Yield between chunks on common searches. Never publish stale results from an
+-- earlier changedtick, closed buffer or superseded search.
+local function scan(buf, src, key, pattern, total)
+  local first, lines = 1, {}
+  src.search_key, src.search = key, lines
+  local tick = vim.b[buf].changedtick
+  local function chunk()
+    if
+      sources[buf] ~= src
+      or src.search_key ~= key
+      or not vim.api.nvim_buf_is_loaded(buf)
+      or vim.b[buf].changedtick ~= tick
+    then
+      return
+    end
+    local last = math.min(total, first + 255)
+    local ok, hits = pcall(vim.fn.matchbufline, buf, pattern, first, last)
+    if not ok then
+      return
+    end
+    for _, hit in ipairs(hits) do
+      if hit.lnum ~= lines[#lines] then
+        lines[#lines + 1] = hit.lnum
+      end
+    end
+    first = last + 1
+    if first <= total and #lines < 5000 then
+      vim.schedule(chunk)
+    elseif last > 256 then
+      M.refresh()
+    end
+  end
+  chunk()
+end
+
 local function insert_updates()
   return vim.diagnostic.config().update_in_insert == true
 end
@@ -72,12 +107,13 @@ local function render(win)
   end
 
   ---@type table<integer, string> row → mark kind
-  local cells = {}
+  local cells, targets = {}, {}
   local function mark(lnum, kind)
     local r = row(lnum)
     local cur = cells[r]
     if not cur or MARKS[kind][1] > MARKS[cur][1] then
       cells[r] = kind
+      targets[r + 1] = lnum
     end
   end
 
@@ -129,19 +165,13 @@ local function render(win)
     end
     local key = pattern .. "\0" .. tostring(vim.o.ignorecase) .. "\0" .. vim.b[buf].changedtick
     if src.search_key ~= key then
-      local ok, matches = pcall(vim.fn.matchbufline, buf, pattern, 1, "$")
-      local list = {}
-      for i, m in ipairs(ok and matches or {}) do
-        if i > 5000 then
-          break
-        end
-        list[#list + 1] = m.lnum
-      end
-      src.search, src.search_key = list, key
+      scan(buf, src, key, pattern, total)
     end
     for _, l in ipairs(src.search) do
       mark(l, "search")
     end
+  elseif src.search_key then
+    src.search_key, src.search = nil, nil
   end
 
   -- multicursors: any extmark query scans the whole mark tree (~0.3ms on busy buffers),
@@ -175,6 +205,7 @@ local function render(win)
       width = 1,
       height = height,
       focusable = false,
+      mouse = true,
       style = "minimal",
       border = "none",
       zindex = 20,
@@ -184,6 +215,23 @@ local function render(win)
     vim.wo[w].winblend = 0
     bar = { win = w, buf = b }
     bars[win] = bar
+    -- Mouse mappings resolve in the window we came from. A click enters
+    -- this float even though keyboard window navigation skips it.
+    vim.api.nvim_create_autocmd("WinEnter", {
+      buffer = b,
+      callback = vim.schedule_wrap(function()
+        if not vim.api.nvim_win_is_valid(win) or vim.api.nvim_get_current_win() ~= w then
+          return
+        end
+        local pos = { line = vim.api.nvim_win_get_cursor(w)[1] }
+        local target = vim.api.nvim_win_get_buf(win)
+        local count = vim.api.nvim_buf_line_count(target)
+        local line = bar.targets[pos.line]
+          or 1 + math.floor((pos.line - 1) * count / math.max(1, vim.fn.winheight(win)))
+        vim.api.nvim_set_current_win(win)
+        vim.api.nvim_win_set_cursor(win, { math.max(1, math.min(count, line)), 0 })
+      end),
+    })
   else
     vim.api.nvim_win_set_config(bar.win, {
       relative = "win",
@@ -194,6 +242,7 @@ local function render(win)
     })
   end
 
+  bar.targets = targets
   vim.api.nvim_buf_set_lines(bar.buf, 0, -1, false, lines)
   vim.api.nvim_buf_clear_namespace(bar.buf, ns, 0, -1)
   for r = 0, height - 1 do

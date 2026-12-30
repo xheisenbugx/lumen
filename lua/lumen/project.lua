@@ -188,9 +188,22 @@ function M.trust()
   end
   -- what you reviewed is the buffer: if the file changed on disk since (git pull), trust what's in
   -- the buffer. The file then doesn't match the trusted hash, so the unseen code still won't run
+  -- Neovim 0.11 only permits action=allow for a loaded buffer.
+  local temporary = false
+  if vim.fn.has("nvim-0.12") == 0 and (buf == -1 or not vim.api.nvim_buf_is_loaded(buf)) then
+    temporary = buf == -1
+    buf = vim.fn.bufadd(path)
+    vim.cmd("noautocmd call bufload(" .. buf .. ")")
+    if not vim.api.nvim_buf_is_loaded(buf) then
+      return Lumen.error("Cannot read " .. path)
+    end
+  end
   local opts = (buf ~= -1 and vim.api.nvim_buf_is_loaded(buf)) and { action = "allow", bufnr = buf }
     or { action = "allow", path = path }
   local ok, err = vim.secure.trust(opts)
+  if temporary then
+    vim.api.nvim_buf_delete(buf, { force = true })
+  end
   if not ok then
     return Lumen.error(("couldn't trust %s: %s"):format(path, err))
   end
@@ -212,9 +225,7 @@ function M.apply(path)
   local before = packs.enabled()
   M.path, M.trusted, settings = path, true, res
   local config = require("lumen.config")
-  for k, v in pairs(M.settings()) do
-    config[k] = v
-  end
+  config.project(M.settings())
   if res.format_on_save ~= nil then
     vim.g.lumen_autoformat = res.format_on_save
   end

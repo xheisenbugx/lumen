@@ -1,4 +1,7 @@
 local config = require("lumen.config")
+local function glyph(s)
+  return config.icons and s or ""
+end
 
 -- the yazi pack takes over the explorer: <leader>e / E open yazi (packs/yazi.lua), not Snacks.explorer
 local yazi = require("lumen.packs").enabled().yazi == true
@@ -23,8 +26,16 @@ local function dashboard_sections()
     padding = 2,
   }
   vim.list_extend(sections, {
-    { section = "keys", gap = vim.o.lines < 44 and 0 or 1, padding = 2 },
-    { icon = " ", title = "Recent", section = "recent_files", cwd = true, limit = 5, indent = 2, padding = 2 },
+    { section = "keys", gap = (config.density == "compact" or vim.o.lines < 44) and 0 or 1, padding = 2 },
+    {
+      icon = glyph(" "),
+      title = "Recent",
+      section = "recent_files",
+      cwd = true,
+      limit = 5,
+      indent = 2,
+      padding = 2,
+    },
     { section = "startup" },
   })
   return sections
@@ -35,7 +46,7 @@ return {
   {
     "nvim-mini/mini.icons",
     lazy = true,
-    opts = {},
+    opts = { style = config.icons and "glyph" or "ascii" },
     init = function()
       package.preload["nvim-web-devicons"] = function()
         require("mini.icons").mock_nvim_web_devicons()
@@ -56,7 +67,11 @@ return {
       notifier = { enabled = true, timeout = 2500, style = "compact", top_down = false },
       scope = { enabled = true },
       words = { enabled = true, debounce = 120 },
-      scroll = { enabled = config.smooth_scroll, animate = { duration = { step = 10, total = 160 } } },
+      animate = { enabled = not config.reduced_motion },
+      scroll = {
+        enabled = config.smooth_scroll and not config.reduced_motion,
+        animate = { duration = { step = 10, total = 160 } },
+      },
       statuscolumn = { enabled = true, folds = { open = false, git_hl = true } },
       indent = {
         enabled = true,
@@ -71,7 +86,7 @@ return {
       picker = {
         enabled = true,
         ui_select = true,
-        prompt = " ",
+        prompt = config.icons and " " or "> ",
         layout = { cycle = true },
         matcher = { frecency = true },
         formatters = { file = { filename_first = true } },
@@ -100,16 +115,22 @@ return {
         width = 56,
         preset = {
           keys = {
-            { icon = " ", key = "f", desc = "Find file", action = ":lua Snacks.dashboard.pick('files')" },
-            { icon = " ", key = "g", desc = "Find text", action = ":lua Snacks.dashboard.pick('live_grep')" },
-            { icon = " ", key = "r", desc = "Recent files", action = ":lua Snacks.dashboard.pick('oldfiles')" },
-            { icon = " ", key = "p", desc = "Projects", action = ":lua Snacks.picker.projects()" },
-            { icon = " ", key = "n", desc = "New file", action = ":ene | startinsert" },
-            { icon = " ", key = "s", desc = "Restore session", section = "session" },
-            { icon = "󰗊 ", key = "P", desc = "Language packs", action = ":Lumen packs" },
-            { icon = " ", key = "c", desc = "Config", action = ":Lumen config" },
-            { icon = "󰒲 ", key = "l", desc = "Plugins", action = ":Lazy" },
-            { icon = " ", key = "q", desc = "Quit", action = ":qa" },
+            { icon = glyph("?"), key = "?", desc = "Welcome & learn", action = ":Lumen welcome" },
+            { icon = glyph(" "), key = "f", desc = "Find file", action = ":lua Snacks.dashboard.pick('files')" },
+            { icon = glyph(" "), key = "g", desc = "Find text", action = ":lua Snacks.dashboard.pick('live_grep')" },
+            {
+              icon = glyph(" "),
+              key = "r",
+              desc = "Recent files",
+              action = ":lua Snacks.dashboard.pick('oldfiles')",
+            },
+            { icon = glyph(" "), key = "p", desc = "Projects", action = ":lua Snacks.picker.projects()" },
+            { icon = glyph(" "), key = "n", desc = "New file", action = ":ene | startinsert" },
+            { icon = glyph(" "), key = "s", desc = "Restore session", section = "session" },
+            { icon = glyph("󰗊 "), key = "P", desc = "Language packs", action = ":Lumen packs" },
+            { icon = glyph(" "), key = "c", desc = "Config", action = ":Lumen config" },
+            { icon = glyph("󰒲 "), key = "l", desc = "Plugins", action = ":Lazy" },
+            { icon = glyph(" "), key = "q", desc = "Quit", action = ":qa" },
           },
         },
         sections = dashboard_sections(),
@@ -214,25 +235,25 @@ return {
       spec = {
         {
           mode = { "n", "x" },
-          { "<leader><tab>", group = "tabs", icon = "󰓩 " },
+          { "<leader><tab>", group = "tabs", icon = glyph("󰓩 ") },
           {
             "<leader>b",
             group = "buffer",
-            icon = "󰈔 ",
+            icon = glyph("󰈔 "),
             expand = function()
               return require("which-key.extras").expand.buf()
             end,
           },
-          { "<leader>c", group = "code", icon = " " },
-          { "<leader>d", group = "debug", icon = " " },
-          { "<leader>f", group = "find", icon = " " },
-          { "<leader>g", group = "git", icon = " " },
-          { "<leader>gh", group = "hunks", icon = " " },
-          { "<leader>m", group = "multicursor", icon = "󰭊 " },
-          { "<leader>q", group = "quit / session", icon = "󰗼 " },
-          { "<leader>r", group = "run / tasks", icon = " " },
-          { "<leader>s", group = "search", icon = " " },
-          { "<leader>u", group = "toggle", icon = " " },
+          { "<leader>c", group = "code", icon = glyph(" ") },
+          { "<leader>d", group = "debug", icon = glyph(" ") },
+          { "<leader>f", group = "find", icon = glyph(" ") },
+          { "<leader>g", group = "git", icon = glyph(" ") },
+          { "<leader>gh", group = "hunks", icon = glyph(" ") },
+          { "<leader>m", group = "multicursor", icon = glyph("󰭊 ") },
+          { "<leader>q", group = "quit / session", icon = glyph("󰗼 ") },
+          { "<leader>r", group = "run / tasks", icon = glyph(" ") },
+          { "<leader>s", group = "search", icon = glyph(" ") },
+          { "<leader>u", group = "toggle", icon = glyph(" ") },
           {
             "<leader>w",
             group = "windows",
@@ -241,7 +262,7 @@ return {
               return require("which-key.extras").expand.win()
             end,
           },
-          { "<leader>x", group = "diagnostics", icon = "󱖫 " },
+          { "<leader>x", group = "diagnostics", icon = glyph("󱖫 ") },
           { "[", group = "prev" },
           { "]", group = "next" },
           { "g", group = "goto" },

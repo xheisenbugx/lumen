@@ -316,6 +316,7 @@ end, { desc = "Terminal (cwd)" })
 -- ── quit / misc ──────────────────────────────────────────────
 map("n", "<leader>qq", "<cmd>qa<cr>", { desc = "Quit all" })
 map("n", "<leader>l", "<cmd>Lazy<cr>", { desc = "Lazy (plugins)" })
+map("n", "<leader>p", "<cmd>Lumen actions<cr>", { desc = "Action palette" })
 map("n", "<leader>L", "<cmd>Lumen<cr>", { desc = "Lumen menu" })
 map("n", "<leader>K", "<cmd>norm! K<cr>", { desc = "Keywordprg" })
 if vim.fn.exists(":restart") == 2 then

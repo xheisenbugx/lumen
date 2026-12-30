@@ -46,19 +46,64 @@ local function exe(cmd)
 end
 
 ---@param buf? integer
----@param opts? {deep?: boolean} deep = :Lumen doctor (binaries, Mason, root trace, capabilities, log tail)
+---@param opts? {deep?: boolean, topic?:string,mode?:string} deep = :Lumen doctor (binaries, Mason, root trace, capabilities, log tail)
 function M.report(buf, opts)
   buf = (buf == nil or buf == 0) and vim.api.nvim_get_current_buf() or buf
   local deep = opts and opts.deep
   local ft = vim.bo[buf].filetype
   local name = vim.api.nvim_buf_get_name(buf)
-  local lines = {}
+  local topic = opts and opts.topic
+  local sections = {
+    format = "Formatting",
+    diagnostics = "Linting",
+    lint = "Linting",
+    parser = "Treesitter",
+    lsp = "Language servers",
+    pack = "Language pack",
+  }
+  local server = topic and ((package.loaded["lumen.lsp"] or {}).servers or {})[topic]
+  if opts and opts.inspect then
+    return require("lumen.why.inspect").key(topic, opts.mode), {}
+  end
+  if topic and not sections[topic] and not server then
+    local inspect = require("lumen.why.inspect")
+    local owner, on = inspect.server_pack(topic)
+    if owner then
+      local heading = "# Server · " .. topic
+      if on then
+        local reason = require("lumen.packs").pending(owner, true) and "Restart to apply the pack."
+          or "Check server overrides or open a matching file."
+        return { heading, owner .. " is enabled but this server is not registered.", reason }, {}
+      end
+      local fix = ":Lumen packs enable " .. owner
+      local action = { kind = "pack", label = fix, buf = buf, name = owner }
+      return { heading, owner .. " is disabled.", "   → `" .. fix .. "`" }, { [2] = action, [3] = action }
+    end
+    return inspect.topic(topic, buf, opts.mode), {}
+  end
+  local lines, actions = {}, {}
+  local current
   local function add(s)
+    if s and s:sub(1, 3) == "## " then
+      current = s:sub(4)
+    end
+    if topic and current and current ~= (server and "Language servers" or sections[topic]) then
+      return
+    end
     lines[#lines + 1] = s or ""
   end
   local function item(mark, text, fix)
+    local before = #lines
     add(("%s %s"):format(mark, text))
-    if fix then
+    if fix and before < #lines then
+      local action = { label = fix, buf = buf, kind = fix:sub(1, 1) == ":" and "command" or "keys" }
+      local pack = fix:match("^:Lumen packs enable (.+)$")
+      if pack then
+        action.kind, action.name = "pack", pack
+      elseif fix == "<leader>uF" or fix == "<leader>uf" then
+        action.kind = "format"
+      end
+      actions[#lines], actions[#lines + 1] = action, action
       add(("   → `%s`"):format(fix))
     end
   end
@@ -89,7 +134,7 @@ function M.report(buf, opts)
     if name ~= "" and vim.bo[buf].buftype == "" then
       item(INFO, "set one with `:setfiletype <name>` if detection missed it")
     end
-    return lines
+    return lines, actions
   end
 
   -- ── pack ──
@@ -97,6 +142,12 @@ function M.report(buf, opts)
   local pack, on = pack_for(ft)
   if not pack then
     item(INFO, ft == "" and "no filetype, so no pack" or ("no Lumen pack targets `" .. ft .. "`"))
+  elseif require("lumen.packs").pending(pack, on) then
+    item(
+      WARN,
+      ("`%s` %s after restart"):format(pack, on and "enabled" or "disabled"),
+      vim.fn.exists(":restart") == 2 and ":restart" or nil
+    )
   elseif on then
     item(OK, ("`%s` enabled"):format(pack))
   else
@@ -142,9 +193,9 @@ function M.report(buf, opts)
   local servers = package.loaded["lumen.lsp"] and require("lumen.lsp").servers or {}
   local names = vim.tbl_keys(servers)
   table.sort(names)
-  for _, sname in ipairs(names) do
+  for _, sname in ipairs(server and { topic } or names) do
     local cfg = vim.lsp.config[sname] or {}
-    if cfg.filetypes and vim.tbl_contains(cfg.filetypes, ft) then
+    if server or (cfg.filetypes and vim.tbl_contains(cfg.filetypes, ft)) then
       seen = seen + 1
       local c = attached[sname]
       if c then
@@ -181,14 +232,14 @@ function M.report(buf, opts)
           )
         end
       end
-      if deep then
+      if deep or server then
         for _, line in ipairs(M.server_details(sname, cfg, c, buf)) do
           add("   · " .. line)
         end
       end
     end
   end
-  for cname in pairs(attached) do
+  for cname in pairs(server and {} or attached) do
     item(OK, ("`%s` attached (not managed by Lumen)"):format(cname))
     seen = seen + 1
   end
@@ -211,8 +262,19 @@ function M.report(buf, opts)
   item(
     fos and OK or INFO,
     ("format on save is **%s** (%s setting)"):format(fos and "on" or "off", scope),
-    (not fos) and "<leader>uf" or nil
+    (not fos) and (scope == "buffer" and "<leader>uF" or "<leader>uf") or nil
   )
+  if topic == "format" then
+    local config = require("lumen.config")
+    item(INFO, "Configured by " .. config.source("format_on_save") .. " · " .. tostring(config.format_on_save))
+    item(
+      INFO,
+      "Global value · "
+        .. tostring(vim.g.lumen_autoformat)
+        .. " · buffer override · "
+        .. tostring(vim.b[buf].lumen_autoformat)
+    )
+  end
   if Lumen.is_loaded("conform.nvim") or Lumen.has("conform.nvim") then
     local conform = require("conform")
     local configured = conform.list_formatters_for_buffer(buf)
@@ -267,6 +329,10 @@ function M.report(buf, opts)
       item(NO, ("`%s` not installed"):format(l), mason_fix(l))
     end
   end
+  if topic == "diagnostics" then
+    item(INFO, "Display configured by " .. require("lumen.config").source("diagnostics"))
+    item(INFO, "Diagnostics enabled · " .. tostring(vim.diagnostic.is_enabled({ bufnr = buf })))
+  end
   local counts = vim.diagnostic.count(buf)
   local sev = vim.diagnostic.severity
   item(
@@ -303,7 +369,7 @@ function M.report(buf, opts)
     add()
   end
 
-  return lines
+  return lines, actions
 end
 
 --- Neovim, Lumen, plugin manager and pack facts (doctor header and bug reports)
@@ -496,20 +562,63 @@ function M.fix_at(lines, lnum)
   end
 end
 
----@param cmd string `:Ex command` or keys like `<leader>uT`
-local function run_fix(cmd, origin)
-  if origin and vim.api.nvim_win_is_valid(origin) then
-    vim.api.nvim_set_current_win(origin)
+-- Presentation never determines what executes. Reject stale repairs if the
+-- originating window changed while a report was open.
+function M.run(action, origin)
+  if not vim.api.nvim_win_is_valid(origin) or vim.api.nvim_win_get_buf(origin) ~= action.buf then
+    return Lumen.warn("The original buffer changed. Run :Lumen why again.")
+  end
+  vim.api.nvim_set_current_win(origin)
+  local cmd = action.label
+  if action.kind == "pack" then
+    local packs = require("lumen.packs")
+    if not packs.exists(action.name) or packs.enabled()[action.name] then
+      return Lumen.warn("Pack selection changed. Refresh the report.")
+    end
+    packs.toggle(action.name, true)
+    if not packs.enabled()[action.name] then
+      return Lumen.warn("Pack is still disabled. Check :Lumen packs")
+    end
+    return
+  end
+  if action.kind == "format" then
+    if cmd == "<leader>uF" then
+      if vim.b.lumen_autoformat ~= false then
+        return Lumen.warn("Buffer setting changed. Refresh the report.")
+      end
+      if vim.g.lumen_autoformat == false then
+        vim.b.lumen_autoformat = true
+      else
+        vim.b.lumen_autoformat = nil
+      end
+    else
+      if vim.b.lumen_autoformat ~= nil or vim.g.lumen_autoformat ~= false then
+        return Lumen.warn("Global setting changed. Refresh the report.")
+      end
+      vim.g.lumen_autoformat = true
+      require("lumen.remember").set("toggle.format_on_save_global", true, require("lumen.config").format_on_save)
+    end
+    local _, remaining = M.report(action.buf, { topic = "format" })
+    for _, repair in pairs(remaining) do
+      if repair.kind == "format" then
+        return Lumen.warn("Format on save is still disabled. Run :Lumen why format")
+      end
+    end
+    return Lumen.notify("Format on save enabled · :Lumen why format")
   end
   if cmd:sub(1, 1) == ":" then
-    local ok, err = pcall(vim.cmd, cmd:sub(2))
+    local args = vim.split(cmd:sub(2), " ", { plain = true })
+    local command = table.remove(args, 1)
+    local ok, err = pcall(vim.api.nvim_cmd, { cmd = command, args = args, magic = { bar = false, file = false } }, {})
     if not ok then
       Lumen.error(("`%s` failed: %s"):format(cmd, err))
     else
       Lumen.notify(("ran `%s`"):format(cmd))
     end
   elseif cmd:find("^<") then
-    local keys = cmd:gsub("<leader>", vim.g.mapleader or "\\")
+    local keys = cmd:gsub("<leader>", function()
+      return vim.g.mapleader or "\\"
+    end)
     vim.api.nvim_feedkeys(vim.keycode(keys), "m", false)
   else
     Lumen.notify(cmd)
@@ -521,15 +630,15 @@ function M.show(opts)
   local deep = opts and opts.deep
   local origin = vim.api.nvim_get_current_win()
   local buf = vim.api.nvim_get_current_buf()
-  local lines = M.report(buf, opts)
+  local lines, actions = M.report(buf, opts)
   table.insert(lines, 2, "_`<CR>` on a line with a → fix runs it · `q` closes_")
   local function on_enter()
-    local cmd = M.fix_at(lines, vim.api.nvim_win_get_cursor(0)[1])
+    local cmd = actions[vim.api.nvim_win_get_cursor(0)[1] - 1]
     if not cmd then
       return Lumen.notify("no fix on this line")
     end
     vim.cmd.close()
-    run_fix(cmd, origin)
+    M.run(cmd, origin)
   end
   if not _G.Snacks then
     -- snacks.nvim disabled: a plain scratch split

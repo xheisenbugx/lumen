@@ -30,6 +30,9 @@ o.fillchars = {
   diff = "╱",
   eob = " ",
 }
+if not config.icons then
+  o.fillchars:append({ foldopen = "-", foldclose = "+" })
+end
 o.conceallevel = 2
 o.shortmess:append({ W = true, I = true, c = true, C = true, s = true })
 o.splitbelow = true

@@ -26,6 +26,9 @@ function M.palette(variant)
   variant = variant or (vim.o.background == "light" and "dawn" or "night")
   local config = require("lumen.config")
   local p = vim.deepcopy(require("lumen.colors.palettes")[variant])
+  if config.high_contrast then
+    p.comment, p.gutter, p.border = p.fg, p.fg_dim, p.fg_dim
+  end
   local function hex(c)
     return type(c) == "string" and c:match("^#%x%x%x%x%x%x$") ~= nil
   end

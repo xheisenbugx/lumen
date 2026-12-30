@@ -76,6 +76,25 @@ function M.setup()
   if not ok or sc._lumen_windowed or type(sc.buf_signs) ~= "function" or type(sc.is_git_sign) ~= "function" then
     return
   end
+  -- Preserve the normal fold click. Shift-click runs the nearest test,
+  -- Control-click uses the debugger, only with the optional test pack.
+  if Lumen.has("neotest") and type(sc.click_fold) == "function" then
+    local fold = sc.click_fold
+    sc.click_fold = function(id, clicks, button, mods)
+      if button == "l" and mods and mods:find("[sc]") then
+        local pos = vim.fn.getmousepos()
+        if pos.line < 1 or not vim.api.nvim_win_is_valid(pos.winid) then
+          return
+        end
+        vim.api.nvim_set_current_win(pos.winid)
+        vim.api.nvim_win_set_cursor(pos.winid, { pos.line, 0 })
+        local key = mods:find("c") and "td" or "tr"
+        vim.api.nvim_feedkeys(vim.keycode("<leader>" .. key), "m", false)
+        return
+      end
+      return fold(id, clicks, button, mods)
+    end
+  end
   sc._lumen_windowed = true
   M.original = sc.buf_signs -- kept for tests
   sc.buf_signs = windowed(sc, sc.buf_signs)

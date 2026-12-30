@@ -1,3 +1,5 @@
+-- :Lumen settings overrides handwritten values before spec opts and project settings.
+-- :Lumen setup stores workspace pack choices separately from these defaults.
 ---@class lumen.Config
 local defaults = {
   -- "lumen" follows 'background', or pin "lumen-night" / "lumen-dawn"
@@ -42,7 +44,13 @@ local defaults = {
 
   -- Lumen's own zero-dependency UI
   statusline = true,
-  tabline = true,
+  tabline = true, -- "auto" hides the line for a single file
+  density = "balanced", -- compact | balanced | spacious
+  icons = true, -- set false for plain Lumen UI and text icons
+  high_contrast = false, -- stronger comments, gutter and borders
+  reduced_motion = false, -- disable animated scrolling and transitions
+  suggest_project = true, -- one passive setup hint when project tools are detected
+
   -- Neovim's new message/cmdline UI (0.12+); gives a clean `cmdheight=0` look
   ui2 = true,
   smooth_scroll = true,
@@ -58,6 +66,10 @@ local M = {}
 
 ---@type lumen.Config
 local options = vim.deepcopy(defaults)
+local sources = {}
+function M.source(key)
+  return sources[key] or "Lumen defaults"
+end
 
 -- deep-merge `src` into `dst`, but replace lists (packs, tasks…) instead of merging them by index
 local function merge(dst, src)
@@ -90,11 +102,23 @@ end
 
 --- settings from your config dir: lua/config/lumen.lua (or the older lua/user/config.lua), then
 --- the project's trusted .lumen.lua (see lumen.project)
+local function layer(values, name)
+  for k in pairs(values) do
+    sources[k] = name
+  end
+  merge(options, values)
+end
+
 function M.load()
+  sources = {}
   options = vim.deepcopy(defaults)
-  merge(options, user_module("user.config"))
-  merge(options, user_module("config.lumen"))
-  merge(options, require("lumen.project").load())
+  layer(user_module("user.config"), "lua/user/config.lua")
+  layer(user_module("config.lumen"), "lua/config/lumen.lua")
+  local path = vim.fn.stdpath("state") .. "/lumen/settings.json"
+  if vim.uv.fs_stat(path) then
+    layer(require("lumen.settings").read(path), "managed settings")
+  end
+  layer(require("lumen.project").load(), ".lumen.lua")
 end
 
 -- settings needed while lazy.nvim builds the plugin list / before plugins map keys, i.e. before
@@ -122,9 +146,13 @@ function M.merge(opts)
       opts[k] = nil
     end
   end
-  merge(options, opts)
+  layer(opts, "Lumen spec opts")
   -- the project's .lumen.lua still wins over your global settings
-  merge(options, require("lumen.project").settings())
+  layer(require("lumen.project").settings(), ".lumen.lua")
+end
+
+function M.project(values)
+  layer(values, ".lumen.lua")
 end
 
 M.defaults = defaults

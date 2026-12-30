@@ -15,6 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { os: ubuntu-latest, nvim: v0.11.5 }
           - { os: ubuntu-latest, nvim: stable }
           - { os: ubuntu-latest, nvim: nightly }
           # install.sh, tool detection and paths (/var → /private/var) behave differently on macOS
@@ -47,4 +48,4 @@ jobs:
       # catches gross regressions (something loading eagerly), not the README's numbers
       - name: startup budget
         if: matrix.os == 'ubuntu-latest' && matrix.nvim == 'stable'
-        run: BENCH_MAX_EMPTY_MS=200 BENCH_MAX_FILE_MS=500 bash ./scripts/bench.sh 10
+        run: BENCH_READY=1 BENCH_MAX_EMPTY_MS=200 BENCH_MAX_FILE_MS=500 bash ./scripts/bench.sh 10

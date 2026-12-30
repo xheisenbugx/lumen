@@ -47,6 +47,9 @@ them.
   }
 <
 The defaults and their comments live in `lua/lumen/config.lua`.
+Use `tabline = "auto"` to hide single-file tabs and `density = "compact"`,
+`"balanced"` or `"spacious"` to adjust spacing. Other options include
+`icons`, `high_contrast`, `reduced_motion` and `suggest_project`.
 
 Settings other than `packs`, `leader`, `localleader` and `ui2` can also be
 passed as spec opts from any file in `lua/plugins/`: >lua
@@ -134,6 +137,24 @@ prompts: an untrusted or edited file gets a notification instead.
 
 `:Lumen` without arguments opens a menu.
 
+`:Lumen welcome`    first steps, setup and lessons
+`:Lumen learn`      scratch lessons, Enter checks and q closes
+`:Lumen actions`    search actions, shortcuts and tasks (<leader>p)
+`:Lumen inspect [key] [mode]`   show active and shadowed mappings
+`:Lumen settings`   / search, h/l change, r inherit, Enter save, q cancel
+    Colors preview immediately. Restart to apply saved changes. Managed
+    settings override config/lumen.lua and live in the state directory.
+`:Lumen setup`      review project dependencies before enabling packs
+    globally or for sessions started inside this project.
+`:Lumen workspace`  open a session in an isolated editor tab
+    Use save, restore, pin, pins, terminals, worktrees or create.
+`:Lumen problems`   project diagnostics and latest task errors in quickfix
+`:Lumen safe`       edit settings in a clean tab. On startup failure, run
+    LUMEN_SAFE=1 nvim with the new starter and use :LumenConfig.
+`:Lumen export [path]`   write managed settings, packs and version inventory
+`:Lumen import [path]`   preview settings and global pack additions. Enter
+    merges, q cancels. Plugin and Mason versions are informational.
+
 `:Lumen packs`                                                  *:Lumen-packs*
     Pick language packs. `:Lumen packs enable <name>` (or `disable`, or
     `dismiss`) does it from the command line. See |lumen-packs|.
@@ -141,6 +162,8 @@ prompts: an untrusted or edited file gets a notification instead.
 `:Lumen why`                                                      *:Lumen-why*
     Explain this buffer's pack, parser, servers, formatters, linters and
     root. <CR> on a problem runs its fix. See |lumen-why|.
+    Add a topic such as format, diagnostics, project, wrap, gd, slow,
+    a server name or a setting to focus the report.
 
 `:Lumen doctor [json]`                                         *:Lumen-doctor*
     The deep version of `:Lumen why`: binaries, Mason, root trace, server
@@ -148,11 +171,12 @@ prompts: an untrusted or edited file gets a notification instead.
     with your home directory replaced by `~`.
 
 `:Lumen tasks`                                                  *:Lumen-tasks*
-    Run a project task. See |lumen-tasks|.
+    Run a project task. See |lumen-tasks|. Add cancel to stop a background
+    task or history to see the last 30 runs for this project.
 
 `:Lumen update`                                                *:Lumen-update*
     Snapshot, update, verify in a clean Neovim, offer a rollback. See
-    |lumen-update|.
+    |lumen-update|. Add preview for an offline comparison before updating.
 
 `:Lumen rollback`                                            *:Lumen-rollback*
     Restore plugins from one of the last 15 snapshots.
