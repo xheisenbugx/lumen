@@ -24,6 +24,7 @@ local schema = {
   { "diagnostics", { "text", "lines", "signs" }, "Diagnostic display" },
   { "inlay_hints", toggle, "LSP inlay hints" },
   { "smooth_scroll", toggle, "Animate scrolling" },
+  { "onboarding", toggle, "First-launch welcome menu" },
   { "suggest_project", toggle, "Recommend project setup" },
   { "suggest_packs", toggle, "Recommend language packs" },
   { "auto_install_parsers", toggle, "Install parsers on demand" },
@@ -55,7 +56,7 @@ local function display(value)
   return tostring(value)
 end
 
-function M.open()
+function M.open(focus)
   local config = require("lumen.config")
   local remember = require("lumen.remember")
   local saved = M.read()
@@ -72,7 +73,7 @@ function M.open()
     style = "minimal",
     title = " Lumen settings ",
     title_pos = "center",
-    footer = " h/l change · r inherit · / search · Enter save · q cancel ",
+    footer = " h/l change · r inherit · d default · / search · Enter save · q cancel ",
   })
   vim.bo[buf].bufhidden = "wipe"
   vim.wo[win].cursorline = true
@@ -111,7 +112,9 @@ function M.open()
   local function change(step)
     local index = api.nvim_win_get_cursor(win)[1]
     local key, choices = unpack(schema[index])
-    if step == 0 then
+    if step == "default" then
+      edited[key], reset[key] = config.defaults[key], nil
+    elseif step == 0 then
       edited[key], reset[key] = nil, true
     else
       local value = edited[key]
@@ -174,6 +177,9 @@ function M.open()
   local function close()
     api.nvim_win_close(win, true)
   end
+  map("d", function()
+    change("default")
+  end)
   map("q", close)
   map("<Esc>", close)
   map("<CR>", function()
@@ -195,6 +201,12 @@ function M.open()
     end
   end)
   draw()
+  for i, field in ipairs(schema) do
+    if field[1] == focus then
+      api.nvim_win_set_cursor(win, { i, 0 })
+      break
+    end
+  end
   return buf
 end
 

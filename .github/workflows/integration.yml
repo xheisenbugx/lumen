@@ -1,0 +1,43 @@
+name: integration
+on:
+  workflow_call:
+    inputs:
+      candidate:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        if: inputs.candidate
+        with:
+          name: candidate-lock
+      - uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: stable
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Provision toolchains and exercise language servers, tests and debugging
+        run: |
+          sudo apt-get update && sudo apt-get install -y ripgrep build-essential unzip
+          npm install -g tree-sitter-cli
+          if [ "${{ inputs.candidate }}" = "true" ]; then
+            export LUMEN_CANDIDATE="$PWD/candidate-lock.json"
+          fi
+          bash scripts/integration.sh

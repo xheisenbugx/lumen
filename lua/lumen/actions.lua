@@ -11,11 +11,34 @@ function M.list(commands)
     items[#items + 1] = { text = label, run = run, score = (priority or 0) + (tonumber(usage[label]) or 0) }
   end
   for name, action in pairs(commands) do
-    if name ~= "actions" and name ~= "inspect" then
+    if name ~= "actions" then
       add(action.desc, ":Lumen " .. name, function()
         action.run({})
       end, 3)
     end
+  end
+  local settings = require("lumen.settings")
+  for _, field in ipairs(settings.schema) do
+    local key = field[1]
+    add("Change " .. field[3], key, function()
+      settings.open(key)
+    end, 1)
+  end
+  for _, cmd in ipairs({
+    "tasks cancel",
+    "tasks history",
+    "workspace worktrees",
+    "workspace switch",
+    "workspace pins",
+    "workspace searches",
+    "update preview",
+    "why format",
+    "why diagnostics",
+    "why slow",
+  }) do
+    add(cmd, ":Lumen " .. cmd, function()
+      vim.cmd("Lumen " .. cmd)
+    end, 2)
   end
   for _, maps in ipairs({ api.nvim_buf_get_keymap(0, "n"), api.nvim_get_keymap("n") }) do
     for _, m in ipairs(maps) do

@@ -81,16 +81,20 @@ so updates can't conflict with your edits.
 
 ### Your first five minutes
 
-Open `:Lumen welcome` (or press `?` on the dashboard). Practice editing with `:Lumen learn`.
-The examples use a scratch buffer. Press Enter to check a solution, `R` to retry and `q` to leave.
+On the first empty interactive launch, choose a theme, check dependencies, try five shortcuts
+or open a project. Revisit the menu with `:Lumen welcome` or `?` on the dashboard.
+Practice editing with `:Lumen learn`. Scratch lessons use the same shortcuts as the editor for
+sample file and symbol pickers, rename, hunk previews, breakpoints and tests. These exercises
+use local examples and simulated tools, so you can practice without configuring a project.
+Press Enter to check a solution, `R` to retry and `q` to leave.
 
-Use `<leader>p` for actions, keymaps, commands and project tasks. Buffer mappings win over global
+Use `<leader>p` for actions, settings, keymaps, commands and project tasks. Buffer mappings win over global
 mappings and frequently used actions move up. The palette skips external Just discovery to keep
 it responsive. Use `:Lumen tasks` for the complete task list.
 
-In `:Lumen settings`, search with `/`, change the selected value with `h` and `l`, or press
-`r` to inherit it again. Colors preview immediately. Press Enter to save and restart to apply,
-or `q` to discard. Managed preferences live in `stdpath("state")/lumen/settings.json`. They
+Open `:Lumen settings` or jump to a row with `:Lumen settings density`. Search with `/`, change
+the value with `h` and `l`, press `d` for the built-in default or `r` to inherit it again.
+Colors preview immediately. Press Enter to save and restart to apply, or `q` to discard. Managed preferences live in `stdpath("state")/lumen/settings.json`. They
 override `lua/config/lumen.lua`. Spec options and trusted project settings can override them.
 Use `:Lumen why accent` to check where a value came from.
 
@@ -149,7 +153,8 @@ bring its own packs and settings in a trusted `.lumen.lua`. See [Language packs]
   completion.
 
 Use `:Lumen setup` to review detected tools, pack dependencies, install requirements and
-restarts. The preview reads manifests without running project code. Enable the recommendations
+restarts. Lumen reads manifests in the background without running project code. The preview
+includes local executables, overlapping language servers and competing formatters. Enable the recommendations
 globally or for sessions **started inside this workspace**. Project choices are saved locally in
 `packs.json`. They grant no trust to `.lumen.lua`. Nested package scripts use the nearest package
 manager declaration or lockfile. For a trusted Python project, basedpyright can use a local
@@ -163,7 +168,12 @@ manager declaration or lockfile. For a trusted Python project, basedpyright can 
 (attached or not, and why), formatters, linters and project root apply. Press `<CR>` on a suggested fix to apply
 it to the original buffer. For a focused report, try `:Lumen why format`, `:Lumen why diagnostics`,
 `:Lumen why project`, `:Lumen why wrap`, `:Lumen why gd` or `:Lumen why slow`. The last one
-samples UI render times in your current editor.
+samples UI render times in your current editor. For a setting like `:Lumen why density`,
+press Enter on the suggested action to edit it directly.
+
+Run `:Lumen inspect`, then press a normal-mode shortcut to see its active and shadowed
+mappings without invoking it. Escape cancels. For other modes pass a key and mode explicitly,
+for example `:Lumen inspect <Tab> i`.
 
 `:Lumen doctor` (`<leader>cD`) is the deep version, for when a language server won't cooperate.
 For each server it shows the binary it resolved, the Mason package and whether it is installed,
@@ -189,20 +199,29 @@ with `tasks = {}` in `lua/config/lumen.lua`, or per project in `.lumen.lua`.
 ### Workspaces and problems
 
 `:Lumen workspace save` records a session, search pattern, formatting and diagnostic display,
-terminal directories, last test file and loaded DAP breakpoint lines. Use `:Lumen workspace pin`
+terminal directories, window toggles, last test location and loaded DAP breakpoints including
+conditions and log messages. `:Lumen workspace searches` recalls up to ten searches saved in
+local workspace state. Use `:Lumen workspace pin`
 to toggle a favorite and `:Lumen workspace pins` to open one. `:Lumen workspace terminals`
 offers a fresh shell in a saved directory. No terminal commands are replayed.
 
-`:Lumen workspace` opens a saved checkout in another Neovim process inside a terminal tab.
+Search sessions with `:Lumen workspace` and preview pins, open files and tracked Git status.
+The selection opens in a separate Neovim process in a terminal tab. Use `:Lumen workspace open`
+to choose a directory or `:Lumen workspace switch` to open a local branch. Lumen reuses its
+existing worktree or asks for a new directory.
 `:Lumen workspace worktrees` shows Git worktrees with tracked changes. `:Lumen workspace create`
 asks for a new branch and directory. Each checkout starts in its own directory with its own
 project choices. Quit the nested editor to return. Sessions use persistence.nvim's usual
 directory and branch naming. Switching branches remains explicit.
 
 Use `:Lumen tasks cancel` to stop a background job, `:Lumen tasks history` to see the last 30
-runs in this project, and `:Lumen problems` to collect diagnostics and the last task's locations.
+runs in this project, and `:Lumen problems` for a live quickfix list of diagnostics, test failures
+and the latest background build locations. Selecting a different quickfix list pauses updates.
 With the test pack, Shift-click the fold column to run the nearest test or Ctrl-click to debug
-it with the dap pack. `<leader>tL` reruns the previous test file.
+it with the dap pack. `<leader>tL` reruns the previous test file. `<leader>tR` returns to the
+saved test location after restoring a session. Use `<leader>tw` to watch a test file. Neotest
+also watches dependencies it can resolve via Treesitter and an attached language server.
+The debugger looks for the nearest `.vscode/launch.json` above the file being edited.
 
 ### Safe updates
 
@@ -220,11 +239,22 @@ pins from the vetted lock. Existing pins and explicit user versions take precede
 `:Lumen export [path]` saves managed preferences, enabled pack names and an inventory of plugin
 and Mason versions. The default is `stdpath("state")/lumen/profile.json`. `:Lumen import [path]`
 previews the merge. Enter enables the listed packs globally and merges preferences. Press `q`
-to cancel. Versions are shown for comparison only. Profiles carry no Lua, tasks or trust decisions.
+to cancel. Profiles carry no Lua, tasks or trust decisions.
+
+To reproduce versions, enable missing packs first, restart and reopen the profile. Press `v`
+and confirm to install eligible plugin revisions and Mason tool versions. Only do this with
+profiles you trust. Installation can run third-party code. Local plugins and explicit user pins
+are skipped. Lumen snapshots the plugin lock before switching revisions. Mason installs are
+separate and are outside plugin rollback.
 
 `:Lumen safe` opens your settings in a clean editor tab. If startup itself is broken, the new
 starter accepts `LUMEN_SAFE=1 nvim` (keep your usual `NVIM_APPNAME`). Run `:LumenConfig` there
-to edit settings. Older starters can use `nvim --clean` to edit their configuration directly.
+to edit settings or `:LumenRollback` to choose a snapshot. This recovery path uses the standard
+lazy.nvim directories, requires clean Git checkouts for revisions that change and saves a
+backup of the lockfile. Missing plugins stay pinned for the next install. Restart normally and
+run `:TSUpdate` after recovery. Existing users can copy [the recovery helper](starter/lua/lumen_recovery.lua)
+into their config's `lua/` directory and apply the safe-mode block from [the starter](starter/init.lua).
+If the starter itself has a syntax error, use `nvim --clean` to edit it directly.
 
 **Update channels.** With the default `update_channel = "stable"`, plugins Lumen ships move to
 the exact versions in `lumen-lock.json`. A nightly CI job publishes that file only after the newest
@@ -316,6 +346,7 @@ Copy [`starter/`](starter) for the full file, settings template and plugin examp
 ├── init.lua               bootstrap: lazy.nvim + Lumen (≈30 lines, rarely touched)
 ├── lazy-lock.json         your plugin versions
 └── lua/
+    ├── lumen_recovery.lua safe-mode commands
     ├── config/lumen.lua   settings: theme, accent, packs, toggles
     └── plugins/           your extra plugins & overrides
 ```
@@ -379,6 +410,7 @@ return {
 | `icons` | `true` | set false for plain text in Lumen's main UI |
 | `high_contrast` | `false` | stronger comments, gutters and borders |
 | `reduced_motion` | `false` | disable animated scrolling and Snacks transitions |
+| `onboarding` | `true` | offer the welcome menu on first launch with no files |
 | `suggest_project` | `true` | show a project setup hint on first file open |
 | `ui2` | `true` | Neovim's message/cmdline UI (0.12+), `cmdheight=0` |
 | `smooth_scroll` | `true` | |
@@ -665,8 +697,12 @@ Measure startup and readiness on your own machine after the sandbox tools have i
 ```sh
 ./scripts/bench.sh 15   # median startup over N runs (default 10)
 BENCH_READY=1 ./scripts/bench.sh 15   # also time one file from --cmd to each attachment
+BENCH_EDIT=1 ./scripts/bench.sh 15    # completion, a second project, typing, search and buffer switching
 ```
 
+The editing probe requests a buffer completion, measures edits with 3,000 diagnostics and
+times the first chunk of search marks. It also reports the Lua heap change after 1,000 switches
+among 125 buffers. These headless measurements exclude terminal display latency.
 Use `:Lumen profile` inside the editor to inspect plugin loading.
 
 The headless test suite also holds the UI to budgets on a 20,000-line buffer with 3,000
@@ -683,6 +719,7 @@ git clone https://github.com/xheisenbugx/lumen && cd lumen
 ./scripts/test.sh                        # headless smoke suite in an isolated sandbox
 ./scripts/test.sh tasks                  # only the checks whose name contains "tasks"
 ./scripts/bench.sh                       # startup benchmark
+./scripts/integration.sh                 # real servers, pytest and debugpy in .tests/integration
 stylua .                                 # format
 ```
 
@@ -693,6 +730,13 @@ folds, LSP attach, task discovery, `:Lumen why`, update verification, pack integ
 budgets, WCAG contrast, and a clean startup with no errors. The checks live in `tests/smoke/`, one
 file per area. CI runs them on Neovim 0.11.5, stable and nightly on Linux, and stable on macOS, plus a
 `stylua --check` and a loose startup-time budget.
+
+The integration script needs Node, Python with venv, Go, Rust with Cargo, a C compiler and the
+Tree-sitter CLI. It downloads plugins, parsers, Mason packages, pytest and debugpy into a
+separate sandbox. It checks language server roots and highlighting for TypeScript, Vue, Go,
+Rust and Python. It watches pytest as an imported value breaks and recovers, then stops at a
+Python breakpoint using a discovered launch file. The stable channel runs these same checks
+against the candidate plugin lock before publication.
 
 <details>
 <summary><b>Repository layout</b></summary>
@@ -705,13 +749,15 @@ lua/lumen/
   init.lua               init() at spec time · setup() as the plugin's config
   config.lua             defaults, merged with your lua/config/lumen.lua
   options.lua keymaps.lua autocmds.lua commands.lua health.lua
-  lsp.lua diagnostics.lua treesitter.lua update.lua
+  lsp.lua diagnostics.lua treesitter.lua
+  update.lua update/                  channels, snapshots, verification, rollback and news
   settings.lua state.lua profile.lua   managed preferences, state transactions and portable profiles
   actions.lua learn.lua                palette, welcome and practice buffers
-  detect.lua workspace.lua             project discovery, sessions and worktrees
+  detect.lua detect/ workspace.lua     project discovery, sessions and worktrees
   tasks.lua tasks/                     runner, task providers, picker and history
   why.lua why/                         reports, repairs and focused queries
-  packs.lua packs/*.lua  language packs
+  packs.lua pack/        pack registry, state, resolution, picker and runtime
+  packs/*.lua            language pack definitions
   project.lua            per-project .lumen.lua (trusted via Neovim's trust database)
   colors/                palettes, highlight groups, any-colorscheme adapter
   ui/                    statusline, tabline, winbar, scrollbar, folds

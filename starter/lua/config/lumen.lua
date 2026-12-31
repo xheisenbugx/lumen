@@ -27,6 +27,7 @@ return {
   icons = true, -- false for terminals without Nerd Fonts
   high_contrast = false, -- stronger comments, gutter and borders
   reduced_motion = false, -- turn off animated scrolling and transitions
+  onboarding = true, -- offer the welcome menu on the first empty interactive launch
   suggest_project = true, -- suggest :Lumen setup once for a detected project
   winbar = true, -- breadcrumbs per window
   scrollbar = true, -- right-edge bar with diagnostic / git / search marks

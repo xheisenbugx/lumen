@@ -62,8 +62,14 @@ jobs:
       - name: verify the candidate versions
         run: bash ./scripts/vetted-lock.sh verify candidate-lock.json
 
+  integration:
+    needs: resolve
+    uses: ./.github/workflows/integration.yml
+    with:
+      candidate: true
+
   publish:
-    needs: verify
+    needs: [verify, integration]
     runs-on: ubuntu-latest
     permissions:
       contents: write

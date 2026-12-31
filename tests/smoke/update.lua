@@ -61,7 +61,9 @@ return function(t)
     local lockfile = vim.fn.stdpath("config") .. "/lazy-lock.json"
     local saved = vim.fn.filereadable(lockfile) == 1 and vim.fn.readfile(lockfile) or nil
     local lazy = require("lazy.manage")
-    local calls, orig = {}, { restore = lazy.restore, update = lazy.update, vetted = up.vetted, verify = up.verify }
+    local nts = require("nvim-treesitter")
+    local calls, orig =
+      {}, { restore = lazy.restore, update = lazy.update, vetted = up.vetted, verify = up.verify, parsers = nts.update }
     -- the restart prompt is a blocking vim.ui.select in headless runs
     local packs = require("lumen.packs")
     local prompt = packs.prompt_restart
@@ -81,12 +83,29 @@ return function(t)
       up.vetted = function()
         return { [some] = { branch = current[some].branch, commit = "0000000000000000000000000000000000000000" } }
       end
+      -- Hold parser completion explicitly. Downloads vary with the installed
+      -- parser revisions. The rollback check below exercises real parser sync.
+      nts.update = function()
+        return {
+          await = function(_, cb)
+            calls.synced = cb
+          end,
+        }
+      end
       up.verify = function(cb)
         calls.verified = true
         cb(true, {})
       end
       require("lumen.config").update_channel = "stable"
       up.update()
+      assert(
+        wait(5000 * SLOW, function()
+          return calls.synced
+        end),
+        "parser sync did not start"
+      )
+      assert(not calls.verified, "verification ran before parser sync")
+      calls.synced()
       assert(
         wait(5000 * SLOW, function()
           return calls.verified
@@ -102,7 +121,8 @@ return function(t)
       assert(not vim.tbl_contains(calls.update or {}, some), "a vetted plugin was also updated to latest")
     end)
     vim.wait(200)
-    lazy.restore, lazy.update, up.vetted, up.verify = orig.restore, orig.update, orig.vetted, orig.verify
+    lazy.restore, lazy.update, up.vetted, up.verify, nts.update =
+      orig.restore, orig.update, orig.vetted, orig.verify, orig.parsers
     packs.prompt_restart = prompt
     if saved then
       vim.fn.writefile(saved, lockfile)
@@ -135,6 +155,10 @@ return function(t)
       lock["flash.nvim"].commit = older
       local tmp = vim.fn.tempname()
       vim.fn.writefile({ vim.json.encode(lock) }, tmp)
+      up.restore_versions({ ["flash.nvim"] = older })
+      assert(head() == older, "profile did not check out the requested revision")
+      up.restore_versions({ ["flash.nvim"] = current })
+      assert(head() == current, "profile did not return to the original revision")
       up.restore(tmp)
       assert(head() == older, ("restore did not move flash.nvim: %s, wanted %s"):format(head(), older))
       local back = vim.fn.tempname()

@@ -3,6 +3,22 @@
 What changed for you, newest first. `:Lumen update` shows the sections newer than the version you
 were running, and `:Lumen news` shows them all.
 
+## 0.7.0
+
+- Project discovery runs in the background. Setup reports local executables,
+  overlapping language servers and nested launch configurations.
+- The welcome menu offers a project opener and five essential shortcuts.
+  Inspect a shortcut by pressing it. Search individual settings in the action
+  palette and jump directly from a Why report to the matching setting.
+  Practice shortcuts with simulated tests, a debugger and sample code in `:Lumen learn`.
+- Workspace previews show tracked changes, pins and open files. Open a branch
+  in a separate worktree, recall recent searches and resume the last test.
+- Problems stays live as diagnostics and build results change. Debugging looks
+  for the nearest launch.json. Go and Rust test discovery now work together.
+- Use `v` in a profile preview to restore eligible plugin and Mason versions
+  with separate confirmation. The updated starter offers `:LumenRollback`
+  from safe mode even when normal startup fails.
+
 ## 0.6.0
 
 - **Start with `:Lumen welcome`.** Try a lesson in a scratch buffer, search actions with

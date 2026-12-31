@@ -187,9 +187,10 @@ function M.run_background(task, root)
       local lines = { DIR_MARK .. task.cwd }
       vim.list_extend(lines, vim.split(out.stdout or "", "\n", { trimempty = true }))
       vim.list_extend(lines, vim.split(out.stderr or "", "\n", { trimempty = true }))
-      vim.fn.setqflist({}, " ", { title = task.name, lines = lines, efm = efm() })
+      local history = require("lumen.tasks.history")
+      local panel = history.active(root)
       -- summaries such as cargo's "error: could not compile" parse as entries without a file
-      local items, valid = vim.fn.getqflist(), 0
+      local items, valid = vim.fn.getqflist({ lines = lines, efm = efm() }).items, 0
       -- the directory line (always the first) leaves an invalid entry of its own
       if items[1] and items[1].valid == 0 then
         table.remove(items, 1)
@@ -200,8 +201,12 @@ function M.run_background(task, root)
         end
         valid = valid + e.valid
       end
-      vim.fn.setqflist({}, "r", { items = items })
-      require("lumen.tasks.history").locations[root] = items
+      history.locations[root] = items
+      if panel then
+        history.refresh(root)
+      else
+        vim.fn.setqflist({}, " ", { title = task.name, items = items })
+      end
       if out.code == 0 then
         Lumen.notify(("✓ %s finished in %.1fs"):format(task.name, secs))
       else
@@ -254,51 +259,6 @@ function M.status()
   return table.concat(names, ", ")
 end
 
--- ── watch: re-run a task in the background whenever a file in its project is saved ──
-
----@type lumen.Task?
-M.watching = nil
-local watch_group
-
----@param task? lumen.Task the task to watch (default: the project's last task); nil toggles off
-function M.watch(task)
-  if watch_group then
-    vim.api.nvim_del_augroup_by_id(watch_group)
-    watch_group = nil
-    local was = M.watching
-    M.watching = nil
-    vim.cmd.redrawstatus()
-    if not task then
-      return Lumen.notify(("Stopped watching %s"):format(was and was.name or "the task"))
-    end
-  end
-  task = task or M.last()
-  if not task then
-    return Lumen.warn("No task to watch yet — run one first (<leader>rt)")
-  end
-  task = normalize(task)
-  M.watching = task
-  local root = Lumen.root()
-  watch_group = vim.api.nvim_create_augroup("lumen_task_watch", { clear = true })
-  vim.api.nvim_create_autocmd("BufWritePost", {
-    group = watch_group,
-    callback = function(ev)
-      local file = vim.fs.normalize(vim.fn.fnamemodify(ev.match, ":p"))
-      if file:sub(1, #task.cwd + 1) ~= task.cwd .. "/" then
-        return
-      end
-      local run = M.running[task.cwd .. "\0" .. task.cmd]
-      if run then
-        run.pending = task
-      else
-        M.run_background(task, root)
-      end
-    end,
-  })
-  vim.cmd.redrawstatus()
-  Lumen.notify(("Watching: `%s` re-runs on every save in %s"):format(task.name, vim.fn.fnamemodify(task.cwd, ":~")))
-end
-
 ---@param task lumen.Task
 ---@param mode? "terminal"|"background"
 function M.run(task, mode)
@@ -317,6 +277,9 @@ function M.rerun()
   M.run(last, last.mode)
 end
 
+function M.watch(task)
+  return require("lumen.tasks.watch")(M, normalize, task)
+end
 function M.pick()
   return require("lumen.tasks.picker")(M)
 end

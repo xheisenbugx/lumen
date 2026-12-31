@@ -137,23 +137,35 @@ prompts: an untrusted or edited file gets a notification instead.
 
 `:Lumen` without arguments opens a menu.
 
-`:Lumen welcome`    first steps, setup and lessons
+`:Lumen welcome`    first steps, five shortcuts, setup and lessons
 `:Lumen learn`      scratch lessons, Enter checks and q closes
+    Practice the editor shortcuts on sample data with simulated tools.
 `:Lumen actions`    search actions, shortcuts and tasks (<leader>p)
 `:Lumen inspect [key] [mode]`   show active and shadowed mappings
-`:Lumen settings`   / search, h/l change, r inherit, Enter save, q cancel
+    With no arguments, press the shortcut in normal mode. Esc cancels.
+`:Lumen settings [name]`   / search, h/l change, Enter save, q cancel
+    d chooses the built-in default and r removes the managed override.
     Colors preview immediately. Restart to apply saved changes. Managed
     settings override config/lumen.lua and live in the state directory.
 `:Lumen setup`      review project dependencies before enabling packs
     globally or for sessions started inside this project.
 `:Lumen workspace`  open a session in an isolated editor tab
-    Use save, restore, pin, pins, terminals, worktrees or create.
+    Use save, restore, pin, pins, searches, terminals, worktrees or create.
+    open prompts for a project directory. switch opens a local branch in
+    its existing worktree or creates a worktree in a directory you choose.
+    The test pack adds <leader>tR to resume a saved test and <leader>tw
+    to watch a file and dependencies resolved by its language server.
 `:Lumen problems`   project diagnostics and latest task errors in quickfix
 `:Lumen safe`       edit settings in a clean tab. On startup failure, run
     LUMEN_SAFE=1 nvim with the new starter and use :LumenConfig.
+    :LumenRollback restores a snapshot using the default lazy.nvim paths.
+    Checkouts to change must be clean. Restart and run :TSUpdate after.
 `:Lumen export [path]`   write managed settings, packs and version inventory
 `:Lumen import [path]`   preview settings and global pack additions. Enter
-    merges, q cancels. Plugin and Mason versions are informational.
+    merges and q cancels. After enabling packs and restarting, reopen
+    the profile and press v to review and confirm version restoration.
+    Use trusted profiles only. Plugin and Mason installs can run code.
+    Snapshots cover plugins only. Local and pinned plugins are skipped.
 
 `:Lumen packs`                                                  *:Lumen-packs*
     Pick language packs. `:Lumen packs enable <name>` (or `disable`, or

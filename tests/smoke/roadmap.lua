@@ -153,8 +153,15 @@ return function(t)
       data.saved=s.read().high_contrast==true
       s.open() key("jjr<CR>")
       data.reset=s.read().high_contrast==nil
+      vim.cmd("Lumen settings diagnostics")
+      data.focus=vim.api.nvim_get_current_line():find("diagnostics")~=nil
+      key("d<CR>")
+      data.default=s.read().diagnostics==cfg.defaults.diagnostics
     ]])
-    assert(data.preview and data.cancel and data.saved and data.reset, vim.inspect(data))
+    assert(
+      data.preview and data.cancel and data.saved and data.reset and data.focus and data.default,
+      vim.inspect(data)
+    )
   end)
 
   check("roadmap: settings source and text-only chrome survive restart", function()
@@ -277,6 +284,7 @@ return function(t)
       vim.cmd.edit("lua/lumen/init.lua")
       vim.g.lumen_autoformat=false
       vim.fn.setreg("/","workspacepattern")
+      vim.fn.histadd("search","local-search")
       w.run({"pin"})
       w.run({"save"})
       vim.g.lumen_autoformat=true
@@ -285,8 +293,16 @@ return function(t)
       data.toggles=vim.g.lumen_autoformat==false and vim.fn.getreg("/")== "workspacepattern"
       vim.ui.select=function(items) data.pins=items end
       w.run({"pins"})
+      vim.ui.select=function(items) data.searches=items end
+      w.run({"searches"})
     ]])
-    assert(result.worktrees and result.toggles and result.pins[1]:find("lua/lumen/init.lua"), vim.inspect(result))
+    assert(
+      result.worktrees
+        and result.toggles
+        and result.searches[1] == "local-search"
+        and result.pins[1]:find("lua/lumen/init.lua"),
+      vim.inspect(result)
+    )
   end)
 
   check("roadmap: cancellation and bounded task history", function()
@@ -333,7 +349,7 @@ return function(t)
   check("roadmap: starter safe mode needs neither plugins nor config", function()
     local result, out = t.child(
       [[
-      io.stdout:write(vim.json.encode({clean=not package.loaded.lazy and not _G.Lumen,edit=vim.fn.exists(":LumenConfig")}))
+      io.stdout:write(vim.json.encode({clean=not package.loaded.lazy and not _G.Lumen,edit=vim.fn.exists(":LumenConfig"),rollback=vim.fn.exists(":LumenRollback")}))
       vim.cmd("qa!")
     ]],
       { ["lua/config/lumen.lua"] = 'error("must not run")' },
@@ -341,7 +357,10 @@ return function(t)
       nil,
       true
     )
-    assert(out.code == 0 and result.clean and result.edit == 2, vim.inspect(result) .. out.stderr)
+    assert(
+      out.code == 0 and result.clean and result.edit == 2 and result.rollback == 2,
+      vim.inspect(result) .. out.stderr
+    )
   end)
 
   check("roadmap: stable first install respects user pins and preview is read only", function()
@@ -437,5 +456,142 @@ return function(t)
       data.preserved=cfg.settings.python.pythonPath=="my-python"
     ]])
     assert(data.ignored and data.selected and data.preserved, vim.inspect(data))
+  end)
+
+  check("roadmap: safe recovery protects edits and restores a real checkout without lazy", function()
+    local root = temp()
+    local dir = root .. "/example"
+    vim.fn.mkdir(dir)
+    local function git(...)
+      local cmd = {
+        "git",
+        "-C",
+        dir,
+        "-c",
+        "user.name=Lumen",
+        "-c",
+        "user.email=test@example.invalid",
+        "-c",
+        "core.hooksPath=/dev/null",
+        ...,
+      }
+      local out = vim.system(cmd, { text = true }):wait()
+      assert(out.code == 0, out.stderr)
+      return vim.trim(out.stdout)
+    end
+    git("init", "-q")
+    local function commit(msg)
+      vim.fn.writefile({ msg }, dir .. "/test")
+      git("add", "test")
+      git("commit", "--no-gpg-sign", "-qm", msg)
+      return git("rev-parse", "HEAD")
+    end
+    local a, b = commit("first"), commit("second")
+    local lock, snap = root .. "/lock.json", root .. "/snap.json"
+    vim.fn.writefile({ vim.json.encode({ example = { commit = a } }) }, snap)
+    vim.fn.writefile({ vim.json.encode({ example = { commit = b } }) }, lock)
+    local recover = dofile("starter/lua/lumen_recovery.lua").restore
+    vim.fn.writefile({ "edited" }, dir .. "/test")
+    local ok, err = pcall(recover, snap, root, lock)
+    assert(not ok and tostring(err):find("Local changes") and git("rev-parse", "HEAD") == b, tostring(err))
+    assert(vim.fn.readfile(dir .. "/test")[1] == "edited" and require("lumen.state").read(lock).example.commit == b)
+    vim.fn.writefile({ "second" }, dir .. "/test")
+    assert(recover(snap, root, lock) == 1 and git("rev-parse", "HEAD") == a)
+    assert(require("lumen.state").read(lock).example.commit == a)
+  end)
+
+  check("roadmap: version previews reject arbitrary refs and require separate approval", function()
+    local result = pack_probe([[
+      local profile=require("lumen.profile")
+      local path=dir.."/profile.json"
+      local sha=string.rep("a",40)
+      local datafile={schema=1,packs={},settings={},plugins={["flash.nvim"]=sha,["foo"]="main",lumen=sha},
+        tools={stylua="pkg:github/JohnnyMorganz/StyLua@v0.1.2",["../bad"]="1.0",tool="latest"}}
+      local plan=profile.plan(datafile)
+      data.valid=plan.plugins["flash.nvim"]==sha and plan.tools.stylua=="v0.1.2" and #plan.skipped==4
+      require("lumen.state").write(path,vim.json.encode(datafile))
+      profile.restore=function() data.installed=true end
+      vim.ui.select=function(items,opts,cb) data.prompt=opts.prompt cb(items[1]) end
+      profile.import(path)
+      vim.api.nvim_feedkeys("v","mx",false)
+      local up=require("lumen.update")
+      up.snapshot()
+      vim.ui.select=function(items,opts,cb) data.preview=opts.format_item(items[1]) cb(nil) end
+      up.pick_rollback()
+    ]])
+    assert(
+      result.valid and result.prompt:find("Trust") and not result.installed and result.preview:find("plugins differ"),
+      vim.inspect(result)
+    )
+  end)
+
+  check("roadmap: background detector finds local tools and nearest debugger config", function()
+    local dir = temp()
+    for _, d in ipairs({ ".git", "node_modules/.bin", "app/.vscode", ".vscode" }) do
+      vim.fn.mkdir(dir .. "/" .. d, "p")
+    end
+    for _, f in ipairs({ "package.json", "node_modules/.bin/tsc", "app/.vscode/launch.json", ".vscode/launch.json" }) do
+      vim.fn.writefile({ "{}" }, dir .. "/" .. f)
+    end
+    local buf = api.nvim_create_buf(true, false)
+    api.nvim_buf_set_name(buf, dir .. "/app/main.ts")
+    local info
+    require("lumen.detect").async(buf, function(result)
+      info = result
+    end)
+    wait(3000, function()
+      return info ~= nil
+    end)
+    api.nvim_buf_delete(buf, { force = true })
+    assert(
+      info and info.launch_root == dir .. "/app" and info.local_tools.tsc == dir .. "/node_modules/.bin/tsc",
+      vim.inspect(info)
+    )
+  end)
+
+  check("roadmap: Problems follows new diagnostics and yields to other quickfix lists", function()
+    local result = pack_probe([[
+      vim.cmd.edit(dir.."/project.txt")
+      local buf=vim.api.nvim_get_current_buf()
+      local ns=vim.api.nvim_create_namespace("lumen-test")
+      require("lumen.tasks.history").problems()
+      vim.diagnostic.set(ns,buf,{{lnum=0,col=0,message="new error"}})
+      data.live=vim.wait(1500,function()
+        for _,item in ipairs(vim.fn.getqflist()) do if item.text=="new error" then return true end end
+      end)
+      vim.fn.setqflist({{text="manual"}}," ")
+      vim.diagnostic.reset(ns,buf)
+      vim.wait(200)
+      data.other=vim.fn.getqflist()[1].text
+    ]])
+    assert(result.live and result.other == "manual", vim.inspect(result))
+  end)
+
+  check("roadmap: inspect reads a mapping without executing it", function()
+    local result = pack_probe([[
+      vim.keymap.set("n","zQ",function() data.triggered=true end,{buffer=true,desc="Inspect probe"})
+      vim.api.nvim_feedkeys("zQ","nt",false)
+      data.key=require("lumen.why.inspect").capture()
+    ]])
+    assert(result.key == "zQ" and not result.triggered, vim.inspect(result))
+  end)
+
+  check("roadmap: practice shortcuts use disposable project data", function()
+    local data = pack_probe([=[
+      vim.ui.select=function(items,_,cb) cb(items[2]) end
+      vim.ui.input=function(_,cb) cb("bar") end
+      local buf=require("lumen.learn").start()
+      local function keys(k) vim.api.nvim_feedkeys(vim.keycode(k),"mx",false) end
+      keys("]") keys("]") keys("]")
+      keys("<leader>ff<CR><leader>ss<CR>")
+      keys("<leader>db<F5><F10><CR>")
+      keys("]") keys("<leader>cr<CR>")
+      keys("<leader>ghpdw<CR>")
+      keys("<leader>tr$r4<leader>tr<CR>")
+      data.final=vim.api.nvim_buf_get_lines(buf,0,1,false)[1]
+      keys("q")
+      data.gone=not vim.api.nvim_buf_is_valid(buf)
+    ]=])
+    assert(data.final:find("Settings") and data.gone, vim.inspect(data))
   end)
 end

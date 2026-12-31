@@ -49,10 +49,28 @@ return {
           "jay-babu/mason-nvim-dap.nvim",
           dependencies = "mason-org/mason.nvim",
           cmd = { "DapInstall", "DapUninstall" },
-          opts = { automatic_installation = true, ensure_installed = adapters, handlers = {} },
+          opts = function()
+            local install = vim.env.LUMEN_SELFTEST ~= "1"
+            return { automatic_installation = install, ensure_installed = install and adapters or {}, handlers = {} }
+          end,
         },
       },
       config = function()
+        -- Resolve launch.json from the edited file, including nested packages.
+        local dap = require("dap")
+        local original = dap.providers.configs["dap.launch.json"]
+        dap.providers.configs["dap.launch.json"] = function(buf)
+          local dir = Lumen.project(buf).launch_root
+          if not dir then
+            return original(buf)
+          end
+          local ok, configs = pcall(require("dap.ext.vscode").getconfigs, dir .. "/.vscode/launch.json")
+          if ok then
+            return configs
+          end
+          Lumen.warn("Cannot read launch.json: " .. tostring(configs))
+          return {}
+        end
         local signs = {
           DapBreakpoint = { "●", "DiagnosticError" },
           DapBreakpointCondition = { "◆", "DiagnosticWarn" },

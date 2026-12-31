@@ -18,10 +18,14 @@ actions = {
     desc = "Edit your config in a clean Neovim",
     run = function()
       vim.cmd.tabnew()
-      local job = vim.fn.jobstart(
-        { vim.v.progpath, "--clean", vim.fn.stdpath("config") .. "/lua/config/lumen.lua" },
-        { term = true }
-      )
+      local dir = require("lazy.core.config").plugins.lumen.dir
+      local job = vim.fn.jobstart({
+        vim.v.progpath,
+        "--clean",
+        "--cmd",
+        "lua dofile(vim.env.LUMEN_RECOVERY).setup()",
+        vim.fn.stdpath("config") .. "/lua/config/lumen.lua",
+      }, { term = true, env = { LUMEN_RECOVERY = dir .. "/starter/lua/lumen_recovery.lua" } })
       if job <= 0 then
         return Lumen.error("Could not start clean Neovim")
       end
@@ -36,8 +40,8 @@ actions = {
   },
   settings = {
     desc = "Edit Lumen settings",
-    run = function()
-      require("lumen.settings").open()
+    run = function(args)
+      require("lumen.settings").open(args[1])
     end,
   },
   learn = {
@@ -81,7 +85,10 @@ actions = {
       if args[1] then
         return inspect(args[1])
       end
-      vim.ui.input({ prompt = "Key sequence (gd, <leader>cf…) " }, inspect)
+      if #vim.api.nvim_list_uis() == 0 then
+        return vim.ui.input({ prompt = "Key sequence " }, inspect)
+      end
+      inspect(require("lumen.why.inspect").capture())
     end,
   },
   packs = {
@@ -278,9 +285,13 @@ end, {
     elseif #parts == 3 and (parts[2] == "import" or parts[2] == "export") then
       return vim.fn.getcompletion(parts[3], "file")
     elseif #parts == 3 and parts[2] == "workspace" then
-      return { "save", "restore", "pin", "pins", "worktrees", "create", "terminals" }
+      return { "save", "restore", "pin", "pins", "worktrees", "create", "switch", "open", "searches", "terminals" }
     elseif #parts == 3 and parts[2] == "tasks" then
       return { "cancel", "history" }
+    elseif #parts == 3 and parts[2] == "settings" then
+      return vim.tbl_map(function(field)
+        return field[1]
+      end, require("lumen.settings").schema)
     elseif #parts == 3 and parts[2] == "why" then
       return vim.list_extend(
         { "format", "diagnostics", "project", "wrap", "slow", "lsp", "lint", "parser", "pack", "gd" },

@@ -9,7 +9,7 @@
 --               autocmds, commands and Lumen's UI.
 local M = {}
 
-M.version = "0.6.0"
+M.version = "0.7.0"
 
 local did_init = false
 
@@ -184,17 +184,16 @@ function M.welcome()
   if f then
     f:close()
   end
-  local leader = vim.g.mapleader == " " and "<space>" or (vim.g.mapleader or "\\")
-  Lumen.notify(
-    table.concat({
-      "Welcome to Lumen! Parsers and language servers install in the background.",
-      ("• press %s and wait to see every keymap · :Lumen (%sL) opens the menu"):format(leader, leader),
-      ("• settings: lua/config/lumen.lua (%sfc) · languages: :Lumen packs"):format(leader),
-      "• explore :Lumen welcome for settings, project setup and hands-on lessons",
-    }, "\n"),
-    nil,
-    { timeout = 15000 }
-  )
+  if require("lumen.config").onboarding and vim.fn.argc() == 0 and vim.bo.buftype ~= "terminal" then
+    vim.schedule(function()
+      if
+        vim.fn.argc() == 0
+        and (vim.bo.filetype == "snacks_dashboard" or (vim.api.nvim_buf_get_name(0) == "" and not vim.bo.modified))
+      then
+        require("lumen.learn").welcome()
+      end
+    end)
+  end
 end
 
 ---@param fn fun()

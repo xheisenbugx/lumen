@@ -49,6 +49,7 @@ local defaults = {
   icons = true, -- set false for plain Lumen UI and text icons
   high_contrast = false, -- stronger comments, gutter and borders
   reduced_motion = false, -- disable animated scrolling and transitions
+  onboarding = true, -- offer the welcome menu on the first empty interactive launch
   suggest_project = true, -- one passive setup hint when project tools are detected
 
   -- Neovim's new message/cmdline UI (0.12+); gives a clean `cmdheight=0` look

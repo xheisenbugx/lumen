@@ -6,12 +6,7 @@
 
 -- Emergency editing even if the plugin manager or the user's config cannot load.
 if vim.env.LUMEN_SAFE == "1" then
-  vim.o.loadplugins = false
-  vim.opt.rtp = { vim.env.VIMRUNTIME }
-  vim.api.nvim_create_user_command("LumenConfig", function()
-    vim.cmd.edit(vim.fn.fnameescape(vim.fn.stdpath("config") .. "/lua/config/lumen.lua"))
-  end, {})
-  vim.notify("Lumen safe mode · :LumenConfig to edit your settings")
+  dofile(vim.fn.stdpath("config") .. "/lua/lumen_recovery.lua").setup()
   return
 end
 

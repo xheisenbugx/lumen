@@ -3,6 +3,9 @@
 -- Every problem comes with the command that fixes it.
 
 local M = {}
+require("lumen.why.doctor")(M)
+require("lumen.why.actions")(M)
+require("lumen.why.render")(M)
 
 local OK, NO, WARN, INFO = "✓", "✗", "!", "·"
 
@@ -79,35 +82,29 @@ function M.report(buf, opts)
       local action = { kind = "pack", label = fix, buf = buf, name = owner }
       return { heading, owner .. " is disabled.", "   → `" .. fix .. "`" }, { [2] = action, [3] = action }
     end
-    return inspect.topic(topic, buf, opts.mode), {}
-  end
-  local lines, actions = {}, {}
-  local current
-  local function add(s)
-    if s and s:sub(1, 3) == "## " then
-      current = s:sub(4)
-    end
-    if topic and current and current ~= (server and "Language servers" or sections[topic]) then
-      return
-    end
-    lines[#lines + 1] = s or ""
-  end
-  local function item(mark, text, fix)
-    local before = #lines
-    add(("%s %s"):format(mark, text))
-    if fix and before < #lines then
-      local action = { label = fix, buf = buf, kind = fix:sub(1, 1) == ":" and "command" or "keys" }
-      local pack = fix:match("^:Lumen packs enable (.+)$")
-      if pack then
-        action.kind, action.name = "pack", pack
-      elseif fix == "<leader>uF" or fix == "<leader>uf" then
-        action.kind = "format"
+    local lines = inspect.topic(topic, buf, opts.mode)
+    local key = ({ wrap = "wrap", slow = "profile", project = "setup" })[topic]
+    if not key then
+      for _, field in ipairs(require("lumen.settings").schema) do
+        if field[1] == topic then
+          key = "settings"
+          break
+        end
       end
-      actions[#lines], actions[#lines + 1] = action, action
-      add(("   → `%s`"):format(fix))
     end
+    if key then
+      local label = key == "wrap" and "<leader>uw" or ":Lumen " .. key
+      if key == "settings" then
+        label = label .. " " .. topic
+      end
+      lines[#lines + 1] = "   → `" .. label .. "`"
+      local action = { kind = key, label = label, buf = buf, topic = topic, value = vim.wo.wrap }
+      return lines, { [#lines] = action, [#lines - 1] = action }
+    end
+    return lines, {}
   end
-
+  local model = require("lumen.why.model").new(buf, server and "Language servers" or sections[topic])
+  local add, item = model.add, model.item
   add(
     ("# %s — `%s`"):format(deep and "Doctor" or "Why", name ~= "" and vim.fn.fnamemodify(name, ":~:.") or "[No Name]")
   )
@@ -134,7 +131,7 @@ function M.report(buf, opts)
     if name ~= "" and vim.bo[buf].buftype == "" then
       item(INFO, "set one with `:setfiletype <name>` if detection missed it")
     end
-    return lines, actions
+    return model.render()
   end
 
   -- ── pack ──
@@ -330,7 +327,7 @@ function M.report(buf, opts)
     end
   end
   if topic == "diagnostics" then
-    item(INFO, "Display configured by " .. require("lumen.config").source("diagnostics"))
+    item(INFO, "Display configured by " .. require("lumen.config").source("diagnostics"), ":Lumen settings diagnostics")
     item(INFO, "Diagnostics enabled · " .. tostring(vim.diagnostic.is_enabled({ bufnr = buf })))
   end
   local counts = vim.diagnostic.count(buf)
@@ -369,301 +366,7 @@ function M.report(buf, opts)
     add()
   end
 
-  return lines, actions
-end
-
---- Neovim, Lumen, plugin manager and pack facts (doctor header and bug reports)
----@return string[]
-function M.environment()
-  local v = vim.version()
-  local stats = package.loaded["lazy"] and require("lazy").stats() or { count = 0, loaded = 0 }
-  local packs = vim.tbl_keys(require("lumen.packs").enabled())
-  table.sort(packs)
-  return {
-    ("Neovim %d.%d.%d%s · Lumen %s · %s"):format(
-      v.major,
-      v.minor,
-      v.patch,
-      v.prerelease and ("-" .. tostring(v.prerelease)) or "",
-      require("lumen").version,
-      vim.uv.os_uname().sysname
-    ),
-    ("%d plugins (%d loaded) · update channel `%s`"):format(
-      stats.count,
-      stats.loaded,
-      require("lumen.config").update_channel or "stable"
-    ),
-    "packs: " .. (#packs > 0 and table.concat(packs, ", ") or "none"),
-  }
-end
-
-local CAPS = {
-  hover = "textDocument/hover",
-  definition = "textDocument/definition",
-  references = "textDocument/references",
-  rename = "textDocument/rename",
-  ["code actions"] = "textDocument/codeAction",
-  formatting = "textDocument/formatting",
-  ["inlay hints"] = "textDocument/inlayHint",
-  symbols = "textDocument/documentSymbol",
-  folding = "textDocument/foldingRange",
-  ["semantic tokens"] = "textDocument/semanticTokens/full",
-  ["inline completion"] = "textDocument/inlineCompletion",
-}
-
---- last log lines that mention this server (errors and warnings only)
----@param sname string
----@param max integer
-function M.log_tail(sname, max)
-  local ok, path = pcall(vim.lsp.log.get_filename)
-  if not ok or not path or vim.fn.filereadable(path) == 0 then
-    return {}
-  end
-  local size = vim.fn.getfsize(path)
-  local f = io.open(path, "r")
-  if not f then
-    return {}
-  end
-  -- the log can be large: only read its last 256 KB
-  if size > 262144 then
-    f:seek("set", size - 262144)
-  end
-  local text = f:read("*a") or ""
-  f:close()
-  local hits = {}
-  for line in text:gmatch("[^\n]+") do
-    if line:find('"' .. sname .. '"', 1, true) and (line:find("^%[ERROR%]") or line:find("^%[WARN%]")) then
-      hits[#hits + 1] = line
-    end
-  end
-  return vim.list_slice(hits, math.max(1, #hits - max + 1), #hits)
-end
-
---- deep facts about one server: binary, Mason, root trace, capabilities, log
----@param sname string
----@param cfg table resolved vim.lsp.config
----@param client? vim.lsp.Client attached client, if any
----@param buf integer
----@return string[]
-function M.server_details(sname, cfg, client, buf)
-  local out = {}
-  if type(cfg.cmd) == "table" and type(cfg.cmd[1]) == "string" then
-    local path = vim.fn.exepath(cfg.cmd[1])
-    out[#out + 1] = ("command `%s` → %s"):format(
-      table.concat(cfg.cmd, " "):sub(1, 80),
-      path ~= "" and ("`" .. vim.fn.fnamemodify(path, ":~") .. "`") or "not found on $PATH"
-    )
-  else
-    out[#out + 1] = "command resolved at start by lspconfig (function `cmd`)"
-  end
-  local servers = package.loaded["lumen.lsp"] and require("lumen.lsp").servers or {}
-  local pkg = (servers[sname] or {}).mason and require("lumen.lsp").package_for(sname)
-  if pkg then
-    local reg_ok, registry = pcall(require, "mason-registry")
-    local state = reg_ok
-        and registry.has_package(pkg)
-        and (registry.is_installed(pkg) and "installed" or "not installed")
-      or "unknown"
-    out[#out + 1] = ("Mason package `%s`: %s"):format(pkg, state)
-  else
-    out[#out + 1] = "not managed by Mason (bring your own binary)"
-  end
-  local markers = cfg.root_markers and vim.iter(cfg.root_markers):flatten():totable()
-  if client then
-    out[#out + 1] = ("root `%s`"):format(
-      client.root_dir and vim.fn.fnamemodify(client.root_dir, ":~") or "none (single file)"
-    )
-    local caps = {}
-    for label, method in pairs(CAPS) do
-      if client:supports_method(method, buf) then
-        caps[#caps + 1] = label
-      end
-    end
-    table.sort(caps)
-    out[#out + 1] = "supports: " .. (#caps > 0 and table.concat(caps, ", ") or "nothing Lumen maps")
-  elseif markers then
-    local found = vim.fs.root(buf, markers)
-    out[#out + 1] = ("root markers %s → %s"):format(
-      table.concat(markers, ", "),
-      found and ("found `" .. vim.fn.fnamemodify(found, ":~") .. "`") or "none found above this file"
-    )
-  end
-  for _, line in ipairs(M.log_tail(sname, 3)) do
-    out[#out + 1] = "log: " .. line:gsub("%s+", " "):sub(1, 180)
-  end
-  return out
-end
-
---- replace your home directory with `~` everywhere in `value` (strings, nested tables)
----@param value any
----@param home string
-local function redact(value, home)
-  if type(value) == "string" then
-    -- plain find/replace: home paths can contain pattern characters
-    local out, i = {}, 1
-    while true do
-      local s, e = value:find(home, i, true)
-      if not s then
-        break
-      end
-      out[#out + 1] = value:sub(i, s - 1) .. "~"
-      i = e + 1
-    end
-    out[#out + 1] = value:sub(i)
-    return table.concat(out)
-  elseif type(value) == "table" then
-    local out = {}
-    for k, v in pairs(value) do
-      out[k] = redact(v, home)
-    end
-    return out
-  end
-  return value
-end
-M._redact = redact -- for tests
-
---- the doctor report as data, for bug reports and AI assistants. It's meant to be pasted in public,
---- so your home directory becomes `~` everywhere, log lines included.
----@param buf? integer
-function M.json(buf)
-  buf = (buf == nil or buf == 0) and vim.api.nvim_get_current_buf() or buf
-  local servers = {}
-  for _, c in ipairs(vim.lsp.get_clients({ bufnr = buf })) do
-    servers[#servers + 1] = { name = c.name, root = c.root_dir, attached = true }
-  end
-  local data = {
-    environment = M.environment(),
-    file = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(buf), ":~:."),
-    filetype = vim.bo[buf].filetype,
-    attached = servers,
-    report = M.report(buf, { deep = true }),
-  }
-  local home = vim.uv.os_homedir()
-  if home and #home > 1 then
-    data = redact(data, vim.fs.normalize(home))
-  end
-  return vim.json.encode(data)
-end
-
---- the command a report line points to: the `→` fix on this line or the next one
----@param lines string[]
----@param lnum integer 1-based
----@return string?
-function M.fix_at(lines, lnum)
-  for i = lnum, math.min(lnum + 1, #lines) do
-    local cmd = (lines[i] or ""):match("^%s*→ `(.-)`%s*$")
-    if cmd then
-      return cmd
-    end
-    -- the line after a status line is its fix; stop at the next status line
-    if i > lnum and not lines[i]:match("^%s*→") then
-      break
-    end
-  end
-end
-
--- Presentation never determines what executes. Reject stale repairs if the
--- originating window changed while a report was open.
-function M.run(action, origin)
-  if not vim.api.nvim_win_is_valid(origin) or vim.api.nvim_win_get_buf(origin) ~= action.buf then
-    return Lumen.warn("The original buffer changed. Run :Lumen why again.")
-  end
-  vim.api.nvim_set_current_win(origin)
-  local cmd = action.label
-  if action.kind == "pack" then
-    local packs = require("lumen.packs")
-    if not packs.exists(action.name) or packs.enabled()[action.name] then
-      return Lumen.warn("Pack selection changed. Refresh the report.")
-    end
-    packs.toggle(action.name, true)
-    if not packs.enabled()[action.name] then
-      return Lumen.warn("Pack is still disabled. Check :Lumen packs")
-    end
-    return
-  end
-  if action.kind == "format" then
-    if cmd == "<leader>uF" then
-      if vim.b.lumen_autoformat ~= false then
-        return Lumen.warn("Buffer setting changed. Refresh the report.")
-      end
-      if vim.g.lumen_autoformat == false then
-        vim.b.lumen_autoformat = true
-      else
-        vim.b.lumen_autoformat = nil
-      end
-    else
-      if vim.b.lumen_autoformat ~= nil or vim.g.lumen_autoformat ~= false then
-        return Lumen.warn("Global setting changed. Refresh the report.")
-      end
-      vim.g.lumen_autoformat = true
-      require("lumen.remember").set("toggle.format_on_save_global", true, require("lumen.config").format_on_save)
-    end
-    local _, remaining = M.report(action.buf, { topic = "format" })
-    for _, repair in pairs(remaining) do
-      if repair.kind == "format" then
-        return Lumen.warn("Format on save is still disabled. Run :Lumen why format")
-      end
-    end
-    return Lumen.notify("Format on save enabled · :Lumen why format")
-  end
-  if cmd:sub(1, 1) == ":" then
-    local args = vim.split(cmd:sub(2), " ", { plain = true })
-    local command = table.remove(args, 1)
-    local ok, err = pcall(vim.api.nvim_cmd, { cmd = command, args = args, magic = { bar = false, file = false } }, {})
-    if not ok then
-      Lumen.error(("`%s` failed: %s"):format(cmd, err))
-    else
-      Lumen.notify(("ran `%s`"):format(cmd))
-    end
-  elseif cmd:find("^<") then
-    local keys = cmd:gsub("<leader>", function()
-      return vim.g.mapleader or "\\"
-    end)
-    vim.api.nvim_feedkeys(vim.keycode(keys), "m", false)
-  else
-    Lumen.notify(cmd)
-  end
-end
-
----@param opts? {deep?: boolean}
-function M.show(opts)
-  local deep = opts and opts.deep
-  local origin = vim.api.nvim_get_current_win()
-  local buf = vim.api.nvim_get_current_buf()
-  local lines, actions = M.report(buf, opts)
-  table.insert(lines, 2, "_`<CR>` on a line with a → fix runs it · `q` closes_")
-  local function on_enter()
-    local cmd = actions[vim.api.nvim_win_get_cursor(0)[1] - 1]
-    if not cmd then
-      return Lumen.notify("no fix on this line")
-    end
-    vim.cmd.close()
-    M.run(cmd, origin)
-  end
-  if not _G.Snacks then
-    -- snacks.nvim disabled: a plain scratch split
-    vim.cmd("botright new")
-    vim.api.nvim_buf_set_lines(0, 0, -1, false, lines)
-    vim.bo.buftype, vim.bo.bufhidden, vim.bo.modifiable = "nofile", "wipe", false
-    vim.bo.filetype = "markdown"
-    vim.keymap.set("n", "q", "<cmd>close<cr>", { buffer = true, silent = true })
-    vim.keymap.set("n", "<cr>", on_enter, { buffer = true, silent = true })
-    return
-  end
-  Snacks.win({
-    text = lines,
-    ft = "markdown",
-    width = deep and 0.75 or 0.6,
-    height = math.min(#lines + 2, math.floor(vim.o.lines * 0.8)),
-    border = "rounded",
-    title = deep and " 󰛨 Lumen doctor " or " 󰛨 Lumen why ",
-    title_pos = "center",
-    backdrop = false,
-    wo = { wrap = true, linebreak = true, conceallevel = 2, spell = false, cursorline = true },
-    -- a real markdown filetype so render-markdown draws the report (snacks' `ft` only highlights)
-    bo = { filetype = "markdown", modifiable = false },
-    keys = { q = "close", ["<esc>"] = "close", ["<cr>"] = on_enter },
-  })
+  return model.render()
 end
 
 return M

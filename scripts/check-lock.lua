@@ -5,7 +5,7 @@ local function verify()
   local lock = vim.json.decode(table.concat(vim.fn.readfile(vim.env.LUMEN_CANDIDATE), "\n"))
   local git = require("lazy.manage.git")
   for name, info in pairs(lock) do
-    if name ~= "lumen" then
+    if name ~= "lumen" and (vim.env.LUMEN_LOCK_SUBSET ~= "1" or plugins[name]) then
       local plugin = assert(plugins[name], "Missing plugin " .. name)
       local disk = assert(git.info(plugin.dir), "Missing checkout " .. name)
       assert(disk.commit == info.commit, ("%s expected %s, found %s"):format(name, info.commit, disk.commit))

@@ -1,5 +1,52 @@
 local M = {}
 
+-- Capture the actual bytes without invoking the mapping. Wait only when
+-- a shorter mapping is also the prefix of a longer one.
+function M.capture()
+  local keys = {}
+  for _, maps in ipairs({ vim.api.nvim_buf_get_keymap(0, "n"), vim.api.nvim_get_keymap("n") }) do
+    for _, map in ipairs(maps) do
+      keys[map.lhsraw or vim.keycode(map.lhs)] = true
+    end
+  end
+  local prefix = ""
+  while true do
+    vim.api.nvim_echo(
+      { { "Inspect mapping · " .. vim.fn.keytrans(prefix) .. "   Esc cancels", "Question" } },
+      false,
+      {}
+    )
+    local ok, key = pcall(vim.fn.getcharstr)
+    if not ok or key == "\27" then
+      return
+    end
+    if key == "\r" and prefix ~= "" then
+      break
+    end
+    prefix = prefix .. key
+    local longer = false
+    for lhs in pairs(keys) do
+      if #lhs > #prefix and vim.startswith(lhs, prefix) then
+        longer = true
+        break
+      end
+    end
+    if not longer then
+      break
+    end
+    if
+      keys[prefix]
+      and not vim.wait(math.max(100, vim.o.timeoutlen), function()
+        return vim.fn.getchar(1) ~= 0
+      end, 10)
+    then
+      break
+    end
+  end
+  vim.api.nvim_echo({}, false, {})
+  return vim.fn.keytrans(prefix)
+end
+
 function M.key(lhs, mode)
   mode = mode or "n"
   local lines = { "# Key · `" .. lhs .. "` (" .. mode .. ")" }

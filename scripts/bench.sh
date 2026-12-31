@@ -31,4 +31,7 @@ if [ "${BENCH_READY:-0}" = 1 ]; then
   echo "Readiness (one run, from --cmd until each component attaches)"
   nvim --headless --cmd 'luafile scripts/ready.lua' lua/lumen/lsp.lua
 fi
+if [ "${BENCH_EDIT:-0}" = 1 ]; then
+  LUMEN_SELFTEST=1 nvim --headless -c "luafile scripts/edit.lua"
+fi
 exit "$status"
