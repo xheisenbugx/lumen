@@ -1,7 +1,7 @@
 {
   "SchemaStore.nvim": {
     "branch": "main",
-    "commit": "21dd77529da03ed7f7e233dd4c7e67b6f31e2690"
+    "commit": "1b20a98e6d95d2c1f9bb486417e5de1a3ff64296"
   },
   "blink.cmp": {
     "branch": "main",
@@ -17,7 +17,7 @@
   },
   "crates.nvim": {
     "branch": "main",
-    "commit": "dcd196764be634f5f2902ce27f0ad6b306782998"
+    "commit": "614334478998b4c3c098405af84dfa3989e5b983"
   },
   "flash.nvim": {
     "branch": "main",
@@ -81,7 +81,7 @@
   },
   "neotest-golang": {
     "branch": "main",
-    "commit": "b744ce2f4a16a76c111d2d7d007889de7dc97cb5"
+    "commit": "6862ff6b708e9b7aa8f2bcc48f48b9170d85ef63"
   },
   "neotest-jest": {
     "branch": "main",
@@ -121,7 +121,7 @@
   },
   "nvim-lspconfig": {
     "branch": "master",
-    "commit": "785259e47b3c1fd508a86d03c65dd062e8e60301"
+    "commit": "82a7c21e36349252857e12188f991c0316d1fa9e"
   },
   "nvim-nio": {
     "branch": "master",
@@ -129,7 +129,7 @@
   },
   "nvim-treesitter": {
     "branch": "main",
-    "commit": "5cc7f4c105f890c010edd75d70537d2062517b7e"
+    "commit": "3ca18ed2ea06d79102f9996e06551a5af2ec1814"
   },
   "nvim-treesitter-textobjects": {
     "branch": "main",
